@@ -29,8 +29,8 @@ value = """## T3 Code
    - 目标模型与当前线程不同时（例如 Codex/Sol 派 `deepseek-flash`），**必须用 T3 `delegate_task`**（首次前用 `orchestrator_capabilities` 确认可用模型，如 `target.model = "deepseek/deepseek-flash"`）。
    - 命中命名角色（如 `UI Designer`）但需跨模型时，仍走 `delegate_task` 指定目标模型，并在委派提示中要求子 agent 先读取对应角色定义文件（如 `~/.codex/agents/design-ui-designer.toml` 或 `~/.config/opencode/agents/design-ui-designer.md`）；不得为使用原生角色而放弃默认模型。
 3. **返工与通信**：
-   - 同一任务的后续修改或返工：原生子 agent 优先续接原实例；`delegate_task` 按需携带变更上下文新开委派。
-   - 线程间传消息优先走接收方能直接收到的通道（同 harness 走原生；跨 harness 或无原生能力时用 `t3_thread_send`，`mode` 优先 `steer`）。父 agent 需关注回传，必要时用 `t3_thread_read` 读取结果。
+   - 同一任务的后续修改、返工或中断恢复，默认续接原实例：原生子 agent 走原生续接，`delegate_task` 子线程用 `t3_thread_send` 发往原 `childThreadId`（`mode` 用 `auto`）；仅在需要隔离上下文时新开 `delegate_task`（独立 review、无关新任务、更换模型或 worktree，或原子线程已不可用）。
+   - 线程间传消息优先走接收方能直接收到的通道（同 harness 走原生；跨 harness 或无原生能力时用 `t3_thread_send`，运行中插话用 `steer`，其余用 `auto`）。父 agent 需关注回传，必要时用 `t3_thread_read` 读取结果。
 
 ### 跨线程回复
 
