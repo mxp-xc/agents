@@ -6,7 +6,7 @@
 
 ## 当前维护入口
 
-六个 harness 的全局指令均读取生成的普通文件。公共规则维护在 `instructions/template.md`，专属规则维护在对应的 target TOML；“回复风格”和“GitHub 工具”由 Codex 配置提供，其他 target 默认不生成。修改源文件后先预览，再运行 `uv run agentctl instructions sync --all` 并检查结果。
+六个 harness 的全局指令均读取生成的普通文件。公共规则维护在 `instructions/template.md`，专属规则维护在对应的 target TOML；“GitHub 工具”和“RTK”规则由 Codex 配置提供，其他 target 默认不生成。修改源文件后先预览，再运行 `uv run agentctl instructions sync --all` 并检查结果。
 
 T3 Code 相关规则由 `{{ t3.instructions }}` 提供，默认值放在 `default.toml`，对所有 target 生效，内容自身限定仅在 T3 Code 会话中适用；target 需要差异化时再覆盖。
 
