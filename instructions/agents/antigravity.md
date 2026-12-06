@@ -1,3 +1,7 @@
+## Antigravity 专属
+
+- T3 Code 中的代码 review 与困难问题：代码 review 默认委派给 `codex`，遇到复杂排障、高风险设计或卡壳难题时也可委派其协助诊断或复核。常规用 `gpt-6.2-sol`，高风险改动或难题攻坚用 `gpt-6.2-astra`，`reasoningEffort` 均设为 `"xhigh"`。对其反馈结合代码上下文独立取舍：采纳实际缺陷、逻辑或边界风险，跳过收益低的防御式编程建议（如针对内部不变量的冗余判空或过度兜底）。
+
 ## CodeGraph
 
 In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:

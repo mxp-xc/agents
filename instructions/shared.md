@@ -49,10 +49,9 @@
 
 先按任务类型定模型，再按 T3 的编排规则选委派工具：
 
-- 前端开发（含页面实现、UI/原型还原、样式与交互修复）：确认目标仓库和适用规则后，**默认委派给 `deepseek-flash`**（`target.model = "deepseek/deepseek-flash"`）。由子 agent 定位代码、实现和验证，主 agent 负责接口协调与验收，不直接代写前端。
-- explore（搜索、定位代码、梳理调用关系）与简单任务（目标明确、范围小、验收清晰）：按需委派；委派时默认用 `deepseek-flash`。
+- explore（搜索、定位代码、梳理调用关系）与简单任务（目标明确、范围小、验收清晰）：按需委派；委派时默认用 `deepseek-flash`（`target.model = "deepseek/deepseek-flash"`）。
 - 其他子任务：默认沿用当前模型。
-- 选工具以上面定下的模型为准：当前 harness 的原生子 agent 能用该模型时走原生（例如 Codex 派 Codex 不走 `delegate_task`）；原生工具或原生角色无法使用该模型时改用 `delegate_task`，不退回当前模型。
+- 选工具以定下的模型为准：当前 harness 的原生子 agent 能用该模型时走原生（例如 Codex 派 Codex 不走 `delegate_task`）；原生工具或原生角色无法使用该模型时改用 `delegate_task`，不退回当前模型。
 - 命中命名角色但需跨模型时，仍走 `delegate_task` 指定目标模型，并在委派提示中要求子 agent 先读取对应角色定义文件；不得为使用原生角色而放弃默认模型。
 
 ### 返工与通信
