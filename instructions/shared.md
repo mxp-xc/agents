@@ -15,13 +15,13 @@
 
 ## 工程与代码规范
 
-- 编写或修改业务代码、测试、错误处理、运行时或审计日志、API schema，或提交前检查注释与字段说明时，先读取 `{{ agentctl.config-dir }}/references/coding-standards.md`。
+- 编写或修改业务代码、测试、错误处理、运行时或审计日志、API schema，或提交前检查注释与字段说明时，先读取 `~/.config/mxc/references/coding-standards.md`。
 
 ## 工作区与版本控制
 
 - 提交前检查 status/diff，只改动并提交本次任务相关文件；如需随代码或配置变更同步修改现有数据，先征得用户同意。
 - 仅 `git push` 须用户明确要求或批准；会丢弃未提交改动或改写已推送历史的操作先确认；其他 Git 操作默认允许。
-- Commit Message 体现改动意图（Why）。{{ github.tools }}
+- Commit Message 体现改动意图（Why）。
 
 ## 文档与时间
 
@@ -29,7 +29,7 @@
 - 日期时间默认使用上海时区（`Asia/Shanghai`），格式 `YYYY-MM-DD HH:MM:SS`，可按精度从开头截取（如 `YYYY-MM-DD`、`YYYY-MM`）；外部 API 或协议另有要求时遵循接口约定。
 
 ## 工具与临时文件
-{{ rtk.instructions }}
+
 - 搜索限定在项目目录或明确的子目录，禁止用 `Glob`/`Grep`/`rg`/`find` 等搜索工具直接扫描 `/` 或 `~`。
 - 新建 CLI 需要 Python 依赖时用 Python + Typer。
 - Python 使用 `uv`（`uv run`、`uv add`、`uv run python -c`、`uv run --with <pkg> python -c`）；CLI 优先注册命令入口并用 `uv run <命令>`，日常入口不默认加 `--no-sync`、`--no-project` 或 `--no-python-downloads`（确需隔离或固定解释器时按需添加并说明）。
@@ -41,16 +41,26 @@
 - 界面设计、改版和交互原型按需使用 `impeccable` 技能。
 - 浏览器操作优先使用 `ego-browser` 技能。
 
-{{ t3.instructions }}
+## T3 Code
 
-<!-- CODEGRAPH_START -->
-## CodeGraph
+本节仅在 T3 Code 会话中适用。
 
-In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+### 任务委派
 
-- **MCP tool** (when available): `codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
-- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
+先按任务类型定模型，再按 T3 的编排规则选委派工具：
 
-If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
-<!-- CODEGRAPH_END -->
-{{ harness.instructions }}
+- 前端开发（含页面实现、UI/原型还原、样式与交互修复）：确认目标仓库和适用规则后，**默认委派给 `deepseek-flash`**（`target.model = "deepseek/deepseek-flash"`）。由子 agent 定位代码、实现和验证，主 agent 负责接口协调与验收，不直接代写前端。
+- explore（搜索、定位代码、梳理调用关系）与简单任务（目标明确、范围小、验收清晰）：按需委派；委派时默认用 `deepseek-flash`。
+- 其他子任务：默认沿用当前模型。
+- 选工具以上面定下的模型为准：当前 harness 的原生子 agent 能用该模型时走原生（例如 Codex 派 Codex 不走 `delegate_task`）；原生工具或原生角色无法使用该模型时改用 `delegate_task`，不退回当前模型。
+- 命中命名角色但需跨模型时，仍走 `delegate_task` 指定目标模型，并在委派提示中要求子 agent 先读取对应角色定义文件；不得为使用原生角色而放弃默认模型。
+
+### 返工与通信
+
+- 同一任务的后续修改、返工或中断恢复，默认续接原实例：原生子 agent 走原生续接，`delegate_task` 子线程用 `t3_thread_send` 发往原 `childThreadId`（`mode` 用 `auto`）；仅在需要隔离上下文时新开 `delegate_task`（独立 review、无关新任务、更换模型或 worktree，或原子线程已不可用）。
+- 线程间传消息优先走接收方能直接收到的通道（同 harness 走原生；跨 harness 或无原生能力时用 `t3_thread_send`，运行中插话用 `steer`，其余用 `auto`）。
+
+### 跨线程回复
+
+- 收到其他线程 agent 发来的消息并需要答复时，通过 `t3_thread_send` 将答复发回发送方线程；即使消息以 `user` 角色注入，也按实际发送方回复，不能仅在当前对话中回答用户。
+- 以消息元数据中的 `senderThreadId` 确认接收线程；当前上下文未显示时，用 `t3_thread_read` 读取当前线程对应消息，核对发送方，跨环境时同时使用对应的 `environmentId`。

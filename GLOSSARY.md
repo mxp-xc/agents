@@ -1,14 +1,17 @@
 # 个人指令术语
 
-用于描述由公共模板和 harness 配置生成的个人指令。
+用于描述由公共指令和各 harness 追加内容组成的个人指令。
 
 ## 术语
 
 **指令目标（target）**：
-一套面向特定 harness 的个人指令配置，包括该目标的专属内容和输出位置。
+一套面向特定 harness 的个人指令配置，由 `instructions/agents/<target>.toml` 定义输出位置，可选的同名 `.md` 提供追加内容。
 
-**指令模板**：
-承载公共指令和占位符的 Markdown 内容，用于生成各指令目标的完整指令。
+**公共指令**：
+`instructions/shared.md` 中对所有指令目标生效的纯 Markdown，对应 magpie Library 的共享指令。
 
-**默认配置（default）**：
-当指令目标未提供某个模板 key 时使用的共享配置值。
+**追加内容**：
+某个指令目标独有的 Markdown，拼接在公共指令末尾（中间空一行），对应 magpie Library 中该 agent 的追加指令。
+
+**共用配置（config）**：
+`instructions/config.toml` 中各 target 共用的控制配置，包括共享配置目录、magpie Library 位置和记录文件目录。

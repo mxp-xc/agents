@@ -16,6 +16,8 @@
 
 维护能力前，通过文档索引查阅对应说明；修改个人指令或生成配置时读取[个人指令维护说明](docs/instructions/README.md)，修改 `skills/` 时读取 [Skill 通用维护约定](docs/skills/README.md)。
 
+写入正式路径的 `agentctl instructions sync`（不带 `--test` 或 `--dry-run`）须经用户明确授权后执行；`--test`、`--dry-run` 和 `check` 可直接运行。正式环境使用 magpie，运行 `sync` 和 `check` 时默认加 `--magpie`，用户另有指定除外。
+
 ## 内容原则
 
 - Skill 的 `SKILL.md` frontmatter 中 `description`，以及 `agents/openai.yaml` 的全部 UI 文案（包括 `display_name`、`short_description`、`default_prompt`）使用英文；正文使用中文。

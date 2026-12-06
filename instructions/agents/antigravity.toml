@@ -1,3 +1,7 @@
 [agentctl.target]
-value = "~/.gemini/GEMINI.md"
+value = "~/.gemini/config/GEMINI.md"
 test_value = "generated/antigravity/GEMINI.md"
+
+# magpie 中写入 ~/.gemini/config/GEMINI.md 的是 agy（Antigravity CLI）这一项。
+[agentctl.magpie]
+id = "agy"

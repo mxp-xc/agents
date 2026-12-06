@@ -1,0 +1,11 @@
+[agentctl.config-dir]
+value = "~/.config/mxc"
+test_value = "generated/mxc"
+
+[agentctl.magpie]
+value = "~/.config/magpie/library"
+test_value = "generated/magpie/library"
+
+[agentctl.state-dir]
+value = "~/.local/state/agentctl"
+test_value = "generated/state"

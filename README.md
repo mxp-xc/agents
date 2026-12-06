@@ -17,24 +17,24 @@
 - 能力内容以 Markdown 为主；仓库级 CLI 使用 Python 和 uv。
 - 文件名使用小写短横线，例如 `code-review.md`。
 - 新增能力时优先补齐使用场景、输入、输出、约束和验证方式。
-- 临时产物按[个人指令模板](instructions/template.md#工具与临时文件)中的规则存放。
+- 临时产物按[公共指令](instructions/shared.md#工具与临时文件)中的规则存放。
 
 ## 个人全局指令
 
-各客户端的全局指令均由 [instructions/template.md](instructions/template.md) 和对应 target 配置生成：
+各客户端的全局指令由公共指令 [instructions/shared.md](instructions/shared.md) 加上对应 target 的追加内容组成：
 
 | 客户端 | 全局指令文件 |
 | --- | --- |
+| Antigravity（App、CLI） | `~/.gemini/config/GEMINI.md` |
 | Codex | `~/.codex/AGENTS.md` |
 | Claude Code | `~/.claude/CLAUDE.md` |
 | DeepSeek harness | `~/.dsh/AGENTS.md` |
 | OpenCode | `~/.config/opencode/AGENTS.md` |
-| WorkBuddy | `~/.workbuddy/CODEBUDDY.md` |
+| WorkBuddy | `~/.workbuddy/CODEBUDDY.md`（magpie 改写 `~/.workbuddy/app/app-config.json`） |
 
-修改源文件后重新运行同步；启动新会话以加载最新指令。
-通用指令保留 `@/Users/maoxinchen/.codex/RTK.md` 引用，该文件独立维护并需保留在原路径。
+修改源文件后，经用户确认再运行 `uv run agentctl instructions sync --magpie`；启动新会话以加载最新指令。
 
-`agentctl instructions` 可从公共模板和各 harness 的配置生成独立指令，默认目标是上述全局路径；开发测试可显式使用仓库内的测试目标配置。维护个人指令、运行 CLI 和迁移到真实路径前，先阅读[个人指令维护说明](docs/instructions/README.md)。
+`agentctl instructions` 默认把完整指令写到上述全局路径；加 `--magpie` 时改为写入 magpie Library，由 magpie 写进各 agent；开发测试可显式使用仓库内的测试目标配置。维护个人指令、运行 CLI 和迁移到真实路径前，先阅读[个人指令维护说明](docs/instructions/README.md)。
 
 ## 快速开始
 
