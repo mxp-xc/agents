@@ -45,13 +45,17 @@
 
 本节仅在 T3 Code 会话中适用。
 
+### 浏览器
+
+- 浏览器操作使用 `ego-browser` 技能，不使用 T3 内置的 `preview_*`（不先调用 `preview_status` / `preview_open`），除非用户明确要求。
+
 ### 任务委派
 
 先按任务类型定模型，再按 T3 的编排规则选委派工具：
 
 - explore（搜索、定位代码、梳理调用关系）与简单任务（目标明确、范围小、验收清晰）：按需委派；委派时默认用 `deepseek-flash`（`target.model = "deepseek/deepseek-flash"`）。
 - 其他子任务：默认沿用当前模型。
-- 选工具以定下的模型为准：当前 harness 的原生子 agent 能用该模型时走原生（例如 Codex 派 Codex 不走 `delegate_task`）；原生工具或原生角色无法使用该模型时改用 `delegate_task`，不退回当前模型。
+- 选工具以定下的模型为准：除 harness 专属规则另有指定外，当前 harness 的原生子 agent 能用该模型时走原生（例如 Codex 派 Codex 不走 `delegate_task`）；原生工具或原生角色无法使用该模型时改用 `delegate_task`，不退回当前模型。
 - 命中命名角色但需跨模型时，仍走 `delegate_task` 指定目标模型，并在委派提示中要求子 agent 先读取对应角色定义文件；不得为使用原生角色而放弃默认模型。
 
 ### 返工与通信
