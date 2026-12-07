@@ -14,7 +14,7 @@
 
 拼接规则与 magpie 一致：公共指令去掉首尾空白，有追加内容时空一行接上去掉首尾空白的追加内容，结尾保留一个换行。追加内容只能放在末尾，需要放在某个章节中间的规则应写进公共指令，或在追加内容里自带标题说明适用范围。若存在冲突，文件中出现的先后顺序不保证改变各 harness 的指令优先级。
 
-当前有追加内容的 target 为 Codex（GitHub 工具、RTK 和 T3 Code 前端委派）与 Antigravity（T3 Code 子任务委派、review/难题委派和 CodeGraph 块）。通用 T3 Code 规则写在公共指令中，各处 T3 Code 规则均限定仅在 T3 Code 会话中适用。
+当前有追加内容的 target 为 Codex（GitHub 工具、RTK 和 T3 Code 前端委派）与 Antigravity（T3 Code 子任务委派、后端开发委派、review/难题委派和 CodeGraph 块）。通用 T3 Code 规则写在公共指令中，各处 T3 Code 规则均限定仅在 T3 Code 会话中适用。
 
 CodeGraph 的 `<!-- CODEGRAPH_START -->` 到 `<!-- CODEGRAPH_END -->` 块对其他 harness 由 `codegraph install` 直接写进各 agent 文件并自行维护，不放进公共指令（使用 `--magpie` 时它与 magpie 块并存）；`codegraph install` 的 `antigravity` target 不写 `GEMINI.md`，因此 Antigravity 的 CodeGraph 说明单独放在 `instructions/agents/antigravity.md` 中，由 magpie 分发。
 
