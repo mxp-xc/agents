@@ -5,7 +5,7 @@
 ## 术语
 
 **指令目标（target）**：
-一套面向特定 harness 的个人指令配置，由 `instructions/agents/<target>.toml` 定义输出位置，可选的同名 `.md` 提供追加内容。
+一套面向特定 harness 的个人指令配置，由 `instructions/agents/<target>.toml` 定义输出位置，并通过可选的 `[instructions].append` 提供追加内容。
 
 **公共指令**：
 `instructions/shared.md` 中对所有指令目标生效的纯 Markdown，对应 magpie Library 的共享指令。

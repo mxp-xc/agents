@@ -19,8 +19,10 @@ class InstructionsTest(unittest.TestCase):
         (self.root / "out").mkdir()
         self.shared = self.root / "instructions" / "shared.md"
         self.shared.write_text("# 公共\n\n公共规则\n", encoding="utf-8")
-        (self.config / "codex.toml").write_text('[agentctl.target]\nvalue = "out/codex.md"\n', encoding="utf-8")
-        (self.config / "codex.md").write_text("\nCodex 专属\n\n", encoding="utf-8")
+        (self.config / "codex.toml").write_text(
+            '[agentctl.target]\nvalue = "out/codex.md"\n\n[instructions]\nappend = \'\'\'\n\nCodex 专属\n\n\'\'\'\n',
+            encoding="utf-8",
+        )
         (self.config / "claude.toml").write_text('[agentctl.target]\nvalue = "out/claude.md"\n', encoding="utf-8")
         self.runner = CliRunner()
 
@@ -59,14 +61,56 @@ class InstructionsTest(unittest.TestCase):
         )
         result = self.run_cli("sync")
         self.assertEqual(result.exit_code, 2)
-        self.assertIn("只支持 [agentctl.*] 配置", result.output)
+        self.assertIn("只支持 [agentctl.*] 和 [instructions] 配置", result.output)
         self.assertEqual(list((self.root / "out").iterdir()), [])
 
-    def test_orphan_append_rejected(self):
-        (self.config / "unknown.md").write_text("x", encoding="utf-8")
+    def test_legacy_markdown_files_rejected(self):
+        (self.config / "codex.md").write_text("x", encoding="utf-8")
         result = self.run_cli("sync")
         self.assertEqual(result.exit_code, 2)
-        self.assertIn("unknown.md", result.output)
+        self.assertIn("codex.md", result.output)
+        self.assertIn("[instructions].append", result.output)
+
+    def test_instructions_section_validation_and_blank_append(self):
+        (self.config / "claude.toml").write_text(
+            'instructions = "x"\n[agentctl.target]\nvalue = "out/claude.md"\n',
+            encoding="utf-8",
+        )
+        result = self.run_cli("sync", "claude")
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("[instructions] 必须是表", result.output)
+
+        (self.config / "claude.toml").write_text(
+            '[agentctl.target]\nvalue = "out/claude.md"\n[instructions]\nunknown = "x"\n',
+            encoding="utf-8",
+        )
+        result = self.run_cli("sync", "claude")
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("包含未知配置: unknown", result.output)
+
+        (self.config / "claude.toml").write_text(
+            '[agentctl.target]\nvalue = "out/claude.md"\n[instructions]\nappend = 123\n',
+            encoding="utf-8",
+        )
+        result = self.run_cli("sync", "claude")
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("[instructions].append 必须是字符串", result.output)
+
+        (self.root / "instructions" / "config.toml").write_text(
+            '[instructions]\nappend = "x"\n',
+            encoding="utf-8",
+        )
+        result = self.run_cli("sync", "codex")
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("只支持 [agentctl.*] 配置", result.output)
+        (self.root / "instructions" / "config.toml").unlink()
+
+        (self.config / "claude.toml").write_text(
+            '[agentctl.target]\nvalue = "out/claude.md"\n[instructions]\nappend = "  \\n  "\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(self.run_cli("sync", "claude").exit_code, 0)
+        self.assertEqual((self.root / "out" / "claude.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n")
 
     def test_generated_state_protects_manual_edits(self):
         self.assertEqual(self.run_cli("sync", "codex").exit_code, 0)
@@ -88,7 +132,10 @@ class InstructionsTest(unittest.TestCase):
         self.assertEqual(self.run_cli("check").exit_code, 1)
         self.assertEqual(self.run_cli("sync").exit_code, 0)
         self.assertEqual(self.run_cli("check").exit_code, 0)
-        (self.config / "codex.md").write_text("变更\n", encoding="utf-8")
+        (self.config / "codex.toml").write_text(
+            '[agentctl.target]\nvalue = "out/codex.md"\n\n[instructions]\nappend = "变更\\n"\n',
+            encoding="utf-8",
+        )
         self.assertEqual(self.run_cli("check").exit_code, 1)
 
     def test_missing_shared_and_unknown_target(self):
@@ -240,12 +287,17 @@ class InstructionsTest(unittest.TestCase):
     def test_magpie_id_override_and_removed_append(self):
         self.write_magpie_defaults()
         (self.config / "codex.toml").write_text(
-            '[agentctl.target]\nvalue = "out/codex.md"\n[agentctl.magpie]\nid = "codex-cli"\n', encoding="utf-8"
+            '[agentctl.target]\nvalue = "out/codex.md"\n[agentctl.magpie]\nid = "codex-cli"\n\n'
+            '[instructions]\nappend = "Codex 专属\\n"\n',
+            encoding="utf-8",
         )
         self.assertEqual(self.run_cli("sync", "--test", "--magpie").exit_code, 0)
         append = self.root / "test-magpie" / "instructions" / "codex-cli.md"
         self.assertTrue(append.exists())
-        (self.config / "codex.md").unlink()
+        (self.config / "codex.toml").write_text(
+            '[agentctl.target]\nvalue = "out/codex.md"\n[agentctl.magpie]\nid = "codex-cli"\n',
+            encoding="utf-8",
+        )
         result = self.run_cli("sync", "--test", "--magpie")
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("已删除", result.output)

@@ -7,8 +7,7 @@
 ## 源文件
 
 - `instructions/shared.md`：公共指令，纯 Markdown，所有 target 共用。`{{ }}` 等内容原样输出，不做任何替换。
-- `instructions/agents/<target>.toml`：target 文件名即 CLI 中的名称。只允许 `[agentctl.*]` 控制配置：`[agentctl.target]` 的 `value` 是正式目标路径，`test_value` 是测试路径；可选 `[agentctl.magpie]` 的 `id` 指定 magpie 中的 agent id，省略时与 target 名称相同。出现其他表会报错。
-- `instructions/agents/<target>.md`：可选的追加内容，只作用于同名 target。没有同名 `.toml` 的 `.md` 会报错。
+- `instructions/agents/<target>.toml`：target 文件名即 CLI 中的名称。只允许 `[agentctl.*]` 控制配置与可选的 `[instructions]` 表：`[agentctl.target]` 的 `value` 是正式目标路径，`test_value` 是测试路径；可选 `[agentctl.magpie]` 的 `id` 指定 magpie 中的 agent id，省略时与 target 名称相同；可选 `[instructions]` 的 `append` 字符串提供该 target 独有的追加内容（省略或为空白时视作无追加内容；含反斜杠或双引号的 Markdown 建议用 TOML 多行字面量字符串 `'''...'''` 保留原文）。出现其他表或目录中残留独立 `.md` 文件会报错。
 - `instructions/config.toml`：共用控制配置。`[agentctl.config-dir]` 是共享配置目录，`[agentctl.magpie]` 是 magpie Library 目录，`[agentctl.state-dir]` 是 `--magpie` 时的记录文件目录，均按 `value`/`test_value` 区分正式与测试路径。
 - `instructions/config/`：随指令同步的共享配置（如 `references/coding-standards.md`），按目录结构原样镜像到 `[agentctl.config-dir]`，两种同步方式都会写入。公共指令中引用这些文件时直接写正式路径 `~/.config/mxc/...`，`--test` 生成的指令里也是正式路径。
 
@@ -16,7 +15,7 @@
 
 当前有追加内容的 target 为 Codex（GitHub 工具、RTK 和 T3 Code 前端委派）与 Antigravity（T3 Code 子任务委派、后端开发委派、review/难题委派和 CodeGraph 块）。通用 T3 Code 规则写在公共指令中，各处 T3 Code 规则均限定仅在 T3 Code 会话中适用。
 
-CodeGraph 的 `<!-- CODEGRAPH_START -->` 到 `<!-- CODEGRAPH_END -->` 块对其他 harness 由 `codegraph install` 直接写进各 agent 文件并自行维护，不放进公共指令（使用 `--magpie` 时它与 magpie 块并存）；`codegraph install` 的 `antigravity` target 不写 `GEMINI.md`，因此 Antigravity 的 CodeGraph 说明单独放在 `instructions/agents/antigravity.md` 中，由 magpie 分发。
+CodeGraph 的 `<!-- CODEGRAPH_START -->` 到 `<!-- CODEGRAPH_END -->` 块对其他 harness 由 `codegraph install` 直接写进各 agent 文件并自行维护，不放进公共指令（使用 `--magpie` 时它与 magpie 块并存）；`codegraph install` 的 `antigravity` target 不写 `GEMINI.md`，因此 Antigravity 的 CodeGraph 说明单独放在 `instructions/agents/antigravity.toml` 的 `[instructions].append` 中，由 magpie 分发。
 
 新增 harness 时添加一个 TOML 文件并配置正式与测试路径，CLI 会自动发现；magpie 中的 agent id 与文件名不同时补上 `[agentctl.magpie]`。配置文件和 Markdown 使用 UTF-8。
 
