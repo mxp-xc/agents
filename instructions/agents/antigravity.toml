@@ -10,11 +10,9 @@ id = "agy"
 append = '''
 ## Antigravity 专属
 
-以下规则仅在 T3 Code 会话中适用；下述 GPT Sol、GPT Astra 均指 `codex` 当前可见同系列的最高版本，`target.model` 填目录返回的完整 ID：
+以下规则仅在 T3 Code 会话中适用：
 
 - 子任务委派：新建子任务（含沿用当前模型）统一用 `delegate_task`，不用 `invoke_subagent`。
-- 后端实现：默认委派 GPT Sol（`reasoningEffort: "medium"`）定位、修改并自验；主 agent 确认目标仓库与适用规则，负责协调接口与验收，不直接代写后端代码。
-- Review 与诊断：代码 review 默认委派（常规用 GPT Sol，高风险 review 用 GPT Astra）；复杂排障、高风险设计或难题攻坚也可委派 GPT Astra 协助诊断或复核；以上 `reasoningEffort` 均为 `"xhigh"`。结合代码上下文独立取舍反馈：采纳实质缺陷与边界风险，跳过内部不变量判空等低收益防御式建议。
 
 ## CodeGraph
 
@@ -25,3 +23,14 @@ In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the re
 
 If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
 '''
+
+# 暂不启用 GPT 相关委派规则（当前无法使用 GPT 模型），原话术留存如下：
+# ```md
+# ## Antigravity 专属
+#
+# 以下规则仅在 T3 Code 会话中适用；下述 GPT Sol、GPT Astra 均指 `codex` 当前可见同系列的最高版本，`target.model` 填目录返回的完整 ID：
+#
+# - 子任务委派：新建子任务（含沿用当前模型）统一用 `delegate_task`，不用 `invoke_subagent`。
+# - 后端实现：默认委派 GPT Sol（`reasoningEffort: "medium"`）定位、修改并自验；主 agent 确认目标仓库与适用规则，负责协调接口与验收，不直接代写后端代码。
+# - Review 与诊断：代码 review 默认委派（常规用 GPT Sol，高风险 review 用 GPT Astra）；复杂排障、高风险设计或难题攻坚也可委派 GPT Astra 协助诊断或复核；以上 `reasoningEffort` 均为 `"xhigh"`。结合代码上下文独立取舍反馈：采纳实质缺陷与边界风险，跳过内部不变量判空等低收益防御式建议。
+# ```
