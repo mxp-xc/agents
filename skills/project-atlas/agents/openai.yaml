@@ -1,0 +1,7 @@
+interface:
+  display_name: "Project Atlas"
+  short_description: "Map business flows, architecture, schemas, and gotchas into a Markdown dossier and offline HTML guide"
+  default_prompt: "Use $project-atlas to map this repository into a Markdown dossier and an offline HTML guide. Name a feature to map only that feature."
+
+policy:
+  allow_implicit_invocation: false
