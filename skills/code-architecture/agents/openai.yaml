@@ -1,6 +1,6 @@
 interface:
   display_name: "Code Architecture"
-  short_description: "Bootstrap pragmatic code architecture, coding standards, and automated guardrails"
+  short_description: "Bootstrap code architecture, standards, and guardrails"
   default_prompt: "Use $code-architecture to establish pragmatic code architecture boundaries, generate docs/CODING_STANDARDS.md, wire automated architecture guardrails, and build a walking skeleton."
 
 policy:
