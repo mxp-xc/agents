@@ -1,0 +1,7 @@
+interface:
+  display_name: "MXC Setup"
+  short_description: "Run personal project setup modules (local AGENTS rules, worktree init CLI)"
+  default_prompt: "Use $mxc-setup to run personal project setup modules for this repository. Name a module to run only that one."
+
+policy:
+  allow_implicit_invocation: false

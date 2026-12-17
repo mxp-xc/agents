@@ -17,3 +17,4 @@
 - [orchestrate-development](skills/orchestrate-development.md)：开发协调流程、正式版本与草案的维护边界、实现入口和验证要求。
 - [code-architecture](skills/code-architecture.md)：务实代码架构与 DDD 起手、未上线整改与自动化护栏技能的维护边界与扩展方式。
 - [project-atlas](skills/project-atlas.md)：既有工程业务与架构图谱测绘技能的目录职责、维护边界与验证方式。
+- [mxc-setup](skills/mxc-setup.md)：个人项目模块化初始化技能（含本地规则与 worktree 初始化 CLI）的目录职责、扩展约定与验证方式。
