@@ -1,0 +1,7 @@
+interface:
+  display_name: "Cold Read"
+  short_description: "Make standalone deliverables self-contained without conversation context"
+  default_prompt: "Use $cold-read to remove conversation-only shorthand and replace implicit context with inline definitions or verified links to existing repo docs or code."
+
+policy:
+  allow_implicit_invocation: false
