@@ -60,7 +60,7 @@ else (系统已上线 or 存在外部稳定依赖):
 | 档位 | 适用场景 | 目录特征 | 需读 [ddd-guide.md](ddd-guide.md) |
 | --- | --- | --- | --- |
 | 极简平铺 | 一次性脚本、单表工具、无状态胶水程序 | 平铺入口 + 少量模块文件 | 否 |
-| 务实分层 | 前端 Web 应用、规则直白的 CRUD 服务、中小后端 | 横向分层（如后端 `api → services → repositories → db`，前端 `app / features / shared`，按目标技术栈惯例命名） | 否 |
+| 务实分层 | 前端 Web 应用、规则直白的 CRUD 服务、中小后端 | 后端横向分层（如 `api → services → repositories → db`）；前端按业务功能域垂直切分并单向依赖共享区（`routes / features → components / hooks / lib / stores / types / config`），按目标技术栈惯例命名 | 否 |
 | L1 模块化 DDD | 含 ≥2 个核心业务主表、状态机、权限归属或并发约束的单体后端 | `modules/<业务域>/` 内分四层 + 根包展平横切；省略 1:1 透传接口 | 是 |
 | L2 六边形 DDD | 多接入协议、极复杂核心域、多团队协作长周期系统 | `domain` 零框架与 ORM 依赖（不含框架注解/装饰器、基类或库导入）；领域模型与持久化模型物理分离；显式 Port/Adapter 与 CQRS | 是 |
 
@@ -76,7 +76,7 @@ else (系统已上线 or 存在外部稳定依赖):
 目标仓库根包（如 com.example.app / src / app）
 │
 ├── 【1. 业务区】
-│   └── 按界限上下文分包（如 modules/<context>/）、前端特征域（如 features/<domain>/）或横向业务分层
+│   └── 按界限上下文分包（如 modules/<context>/）、前端业务功能域（如 features/<domain>/）或横向业务分层
 │
 ├── 【2. 带框架横切与装配区】（含 Web / ORM / MQ / 容器依赖，核心业务层禁止依赖）
 │   ├── 应用配置与装配（如 config/ 或 core/：环境变量、文档、时间源、连接池）
@@ -95,7 +95,7 @@ else (系统已上线 or 存在外部稳定依赖):
 
 ```text
 [合法]  DDD 四层：   interfaces ──▶ application ──▶ domain ◀── infrastructure
-[合法]  务实分层示例：后端 api ──▶ services ──▶ repositories ──▶ db；前端 app / features ──▶ shared
+[合法]  务实分层示例：后端 api ──▶ services ──▶ repositories ──▶ db；前端 routes ──▶ features ──▶ 共享区（components/hooks/lib/stores/types/config），routes 可直接依赖共享区
 [合法]  任意层       ──▶ 无框架公共区
 
 [禁止]  核心业务层 (domain / services) ──✕──▶ 接入层 / 带框架横切区 / Web、ORM、持久层、消息队列等外部框架包

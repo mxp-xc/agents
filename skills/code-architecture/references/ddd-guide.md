@@ -46,7 +46,7 @@ modules/orders/
 └──────────────┘     └───────────────┘     └──────────────┘     └──────────────────┘
 
 子目录按需收敛规则 (L1 档位):
-  if 某层同职责文件 <= 2 (或某子目录只有 1 个文件):
+  if 某层同职责文件 <= 2:
     直接放平在该层根目录下
   else if 同职责文件 >= 3:
     按下方标准子包分组归位（DTO 与 Entity 保持分层存放）
@@ -95,7 +95,7 @@ modules/orders/
 +    Objects.requireNonNull(reason, "cancel reason must not be null");
 +    Objects.requireNonNull(now, "now must not be null");
 +    if (!this.status.canTransitionTo(OrderStatus.CANCELLED)) {
-+        throw new BusinessException(OrderErrorCode.ORDER_CANCEL_ALREADY_PAID);
++        throw new BusinessException(OrderErrorCode.ORDER_CANCEL_INVALID_STATUS);
 +    }
 +    this.status = OrderStatus.CANCELLED;
 +    this.cancelReason = reason;
@@ -123,7 +123,7 @@ OrderApplicationService.cancelOrder(actor, orderId, reason)  [写事务边界]
   ├── 3. order.assertOwnedBy(actor.id())                     # 校验资源归属（越权返回 AUTH.FORBIDDEN）
   ├── 4. order.cancel(reason, now)                           # 通过注入的时间源获取当前时间，驱动状态流转
   ├── 5. orderRepository.save(order)                         # 持久化新状态
-  └── 6. audit_log("order_cancelled", ...)                   # 结构化审计日志（自动附带请求上下文 trace_id）
+  └── 6. auditLog.record("order_cancelled", ...)             # 结构化审计日志（自动附带请求上下文 traceId）
 ```
 
 列表筛选与分页查询直接走轻量读通道（CQRS 读写分离示例）：

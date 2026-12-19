@@ -1,66 +1,117 @@
 # TypeScript（前端 Web / Node 后端）代码架构落地方案
 
-按前端 Web 应用与 Node/TS 后端服务分别组织目录与护栏（通用原则见 [architecture-principles.md](../architecture-principles.md)，Node 后端四层细则见 [ddd-guide.md](../ddd-guide.md)）。
+初始化分支、通用依赖红线与响应/错误契约见 [architecture-principles.md](../architecture-principles.md)，Node 后端四层细则见 [ddd-guide.md](../ddd-guide.md)。
 
-## 一、前端 Web 应用（`app / features / shared`）
+## 一、前端 Web 应用（Vite SPA：`routes / features` + 展平共享区）
 
-包含登录态、多视图状态或异步请求的前端应用，按职责拆分为应用壳（`app/`）、业务特征域（`features/`）与无业务共享内核（`shared/`），避免把路由、请求、鉴权与业务视图堆进单一入口组件（如 `App.tsx`）。若使用 Next.js、Nuxt、Remix 等带目录约定的元框架，保留框架自身路由目录，将 `features/` 与 `shared/` 按同等边界规则并置。
+### 1. 默认选型与栈适配
 
-### 1. 前端目录结构与调用链示例（以 React SPA 与 `orders` 域为例）
+存量项目沿用既有栈；全新前端 SPA 默认选型（各依赖取最新稳定版）：
 
-其他前端框架将 `hooks/` 替换为对应形态（如 Vue 的 `composables/`）；存在账号切换或竞态请求时，优先使用项目既定数据请求库（如 TanStack Query / SWR）的取消与缓存隔离机制，或统一会话请求守卫丢弃在途旧响应。
+| 关注点 | 默认选型 | 备选与适配 |
+| --- | --- | --- |
+| 构建与 UI | `Vite + React + TypeScript + Tailwind CSS + shadcn/ui` | 保留 `components.json` 别名 `@/components/ui`、`@/lib/utils`、`@/hooks`；Registry Blocks 落入 `components/` 根后按职责归位 |
+| 路由 | `TanStack Router`（`src/routes/`） | 其他路由按项目既有目录（如 `pages/` 或 `app/routes/`） |
+| 服务端状态与校验 | `TanStack Query` + `Zod` + `React Hook Form` | OpenAPI 生成代码放 `src/api/generated/`（只读），生成器 mutator 指向 `src/lib/api-client.ts` |
+| 客户端全局状态 | `Zustand`（按需） | 仅存主题、侧边栏、Auth 会话等客户端状态 |
+| 包管理与测试 | `bun` + `Vitest` | 集成测试用真实后端或 `MSW` |
+
+元框架与 Vue 在下方 Vite SPA 骨架和正则基础上做定点替换：
+
+| 栈 | 目录与护栏调整 |
+| --- | --- |
+| Next.js App Router | 路由正则换为 `src/app/`；服务端取数放 `features/*/server/`，RSC 目录豁免展示组件 `fetch` 禁令 |
+| Nuxt | 无 `src/` 时按根目录调整前缀；关闭 auto-import 改为显式导入，或在 `docs/CODING_STANDARDS.md` 记录护栏盲区 |
+| Vue | 目录与正则中的 `hooks` 换为 `composables` |
+
+### 2. 目录骨架与单域结构示例（以 `orders` 域为例）
+
+标注“按需”的目录无需求时不建；同职责文件不足 3 个放平，满 3 个建子目录：
 
 ```text
 src/
-├── main.tsx
-├── app/                         # 应用壳与会话底座：路由表、全局 Provider、登录态管理
-│   └── session/
-│       └── sessionStore.ts      # 登录态、Token、登出与缓存清理
-├── shared/                      # 零业务耦合共享内核（不反向 import features/*）
-│   ├── api/client.ts            # 统一 HTTP 客户端（读 X-Trace-Id 响应头；按项目接口契约解包响应）
-│   ├── ui/                      # 通用基础 UI 组件
-│   └── utils/                   # 纯无状态格式化/时间工具
-└── features/                    # 业务特征域：按业务垂直分包，跨 feature 仅经 index.ts 导出
-    └── orders/
-        ├── index.ts             # 对外唯一导出入口
-        ├── api.ts               # 调用 shared/api/client 并按需做响应结构校验（如 Zod/Valibot 或契约生成类型）
-        ├── model.ts             # 领域类型、状态枚举与纯派生计算函数
-        ├── hooks/               # useOrders.ts（串联 api.ts 与异步/缓存状态）
-        └── components/          # 纯渲染与交互组件（不直接发裸网络请求）
+├── main.tsx                     # 挂载入口（QueryClientProvider、RouterProvider、Toaster）
+├── index.css                    # Tailwind 入口与主题 CSS 变量
+├── routes/                      # 路由层（路由绑定、beforeLoad 鉴权守卫、loader 预取、挂载页面）
+│   ├── __root.tsx               # 根布局与全局 errorComponent 兜底
+│   ├── (auth)/                  # 公开路由
+│   └── _authenticated/          # 需登录路由
+├── features/                    # 业务功能域（垂直拆分；外部仅经 index.ts 访问）
+│   └── orders/
+│       ├── index.ts             # 公开门面（只 re-export 页面组件、公开类型及 loader 用 queryOptions）
+│       ├── api/                 # 接口与 TanStack Query 封装（不足 3 个放平为 api.ts）
+│       │   ├── keys.ts          # Query Keys 工厂
+│       │   ├── get-orders.ts    # fetch 函数 + queryOptions + useOrdersQuery
+│       │   └── cancel-order.ts  # 写操作 + useCancelOrderMutation（成功后 invalidateQueries）
+│       ├── model.ts             # Zod Schema + z.infer 类型 + 状态枚举与纯派生规则（如 canCancelOrder；满 3 个拆 schemas/）
+│       └── components/          # 本域独享页面与业务组件（orders-page.tsx, order-table.tsx）
+├── components/                  # 全局共享 UI（不含业务请求；通用复合组件不足 3 个放平在根下）
+│   ├── ui/                      # shadcn CLI 原子组件（只调主题，便于 --overwrite 升级）
+│   ├── layout/                  # 全局页面骨架（按需）
+│   └── custom/                  # 基于 ui/ 封装的通用复合组件（按需）
+├── hooks/                       # 全局纯 UI / 浏览器 Hooks（如 use-mobile.ts；按需）
+├── lib/                         # 带 IO/框架的实例独立命名；纯无状态工具统一收进 lib/utils
+│   ├── api-client.ts            # HTTP 通信层（baseURL、鉴权头、X-Trace-Id、契约解包、抛 ApiError、401 处理）
+│   ├── query-client.ts          # TanStack Query 全局配置与 QueryCache/MutationCache 全局 onError
+│   └── utils.ts                 # 无框架纯工具（cn() 等；满 3 个拆 lib/utils/ 并保留 index.ts 入口）
+├── stores/                      # 全局纯客户端状态（按需）
+├── types/                       # 零框架全局共享类型（api-error.ts、PageResult<T>、ApiResponse<T>；按需）
+├── config/                      # 静态配置与环境变量校验（env.ts、导航菜单；按需）
+└── assets/                      # 本地静态资源（按需）
 ```
+
+> 单域裁剪：全项目仅单一业务域时，可省略 `features/*/api/`，在顶层建 `src/api/` 集中存放请求与 Query 封装。
+
+### 3. 数据流、错误边界与隐性约定
 
 ```text
-前端数据流向示例（无外部既定契约时默认解包 {code, message, data}；已有接口契约时从契约）：
-  <OrderListPage> (features/orders/components/)
-    └── useOrders() (features/orders/hooks/)
-          └── fetchOrders() (features/orders/api.ts)
-                ├── httpClient.get() (shared/api/client.ts)
-                │     ├── 提取响应头 X-Trace-Id
-                │     └── 校验 body.code === "SUCCESS"（失败转统一业务错误提示）
-                └── 按项目校验方案解析业务载荷（如 OrderListSchema.parse(body.data)）
+路由与数据流（无外部契约时默认解包 {code, message, data}；已有契约从契约）：
+  routes/_authenticated/orders.tsx (仅从 features/orders/index.ts 导入页面与 queryOptions)
+    └── <OrdersPage> (features/orders/components/orders-page.tsx)
+          ├── useOrdersQuery() (features/orders/api/get-orders.ts)
+          │     ├── apiClient.get() (lib/api-client.ts)
+          │     │     ├── 附带鉴权头、提取响应头 X-Trace-Id
+          │     │     └── 校验 body.code === "SUCCESS"（失败抛 ApiError{code, message, traceId}）
+          │     └── orderListSchema.parse(data) (features/orders/model.ts)
+          └── <DataTable> (components/data-table.tsx 或 components/custom/ -> components/ui/)
+
+错误边界与会话清理：
+  ApiError (types/api-error.ts，零框架)
+    ├── 401 响应   ──▶ api-client 调用 auth-store.logout() -> 清凭证 + queryClient.clear()
+    │                   └── _authenticated 的 beforeLoad 监测未登录并重定向登录页（防 lib -> router -> routes 环）
+    ├── 业务/网络错 ──▶ query-client.ts 全局 onError 弹 Toaster（单处静默经 meta 覆盖）
+    └── 渲染期异常  ──▶ routes/__root.tsx 的 errorComponent（或 React ErrorBoundary）兜底
 ```
 
-### 2. 前端代码形态对比示例（以 React 为例）
+- **登录防环**：登录请求放 `features/auth/api/`，成功后写入 `stores/auth-store.ts`，保持 `features/auth/api -> lib/api-client & stores` 单向依赖。
+- **文件命名**：`routes/` 遵循路由器约定（`__root.tsx`、`_authenticated/`、`$orderId.tsx`、`routeTree.gen.ts`）；其余 `.ts`/`.tsx` 统一 `kebab-case`，导出组件与类型用 `PascalCase`。
+
+### 4. 前端代码形态对比示例（React）
 
 ```diff
- // features/orders/components/OrderList.tsx
- export function OrderList() {
--  // 反例：组件内直接裸调 fetch、手写 Token 头、无结构校验
+ // src/features/orders/components/orders-page.tsx
+ export function OrdersPage() {
+-  // 反例：组件内裸调 fetch、手写 Token 头、useEffect 管服务端状态、裸字符串判断状态
+-  const [orders, setOrders] = useState<any[]>([]);
 -  useEffect(() => {
 -    fetch("/api/orders", { headers: { Authorization: token } })
--      .then(r => r.json())
--      .then(res => setOrders(res.data));
+-      .then((r) => r.json())
+-      .then((res) => setOrders(res.data));
 -  }, []);
+-  const canCancel = (o: any) => o.status === "PENDING";
 
-+  // 正例：组件只消费同域 hook 与纯模型函数
-+  const { orders, isLoading, error, cancelOrder } = useOrders();
-+  return <OrderTable items={orders} onCancel={cancelOrder} />;
++  // 正例：消费同域 Query / Mutation Hook 与 model.ts 中的强类型规则
++  const { data: orders = [], isLoading, error } = useOrdersQuery();
++  const { mutate: cancelOrder } = useCancelOrderMutation();
++  if (isLoading) return <OrdersSkeleton />;
++  if (error) return <OrdersError error={error} />;
++  return <OrderTable items={orders} canCancel={canCancelOrder} onCancel={cancelOrder} />;
  }
 ```
 
 ## 二、Node / TypeScript 后端服务（`modules/` + 展平横切）
 
-业务域收拢在 `src/modules/` 下按界限上下文垂直分包（内部四层同构，由 `index.ts` 暴露对外门面）；非业务横切与无框架公共类型展平在 `src/` 根目录。
+业务域收拢在 `src/modules/` 下按界限上下文垂直分包（内部四层同构，由 `index.ts` 暴露门面）；横切与无框架公共区展平在 `src/` 根目录。
 
 ### 1. 后端目录结构与依赖边界示例（以 `orders`/`inventory` 域为例）
 
@@ -68,7 +119,7 @@ src/
 src/
 ├── bootstrap.ts                 # 集中装配：依赖注入、中间件、全局异常拦截器、路由挂载
 │
-├── modules/                     # 【1. 业务区】唯一业务入口，跨模块仅通过对方 index.ts (application 门面) 协作
+├── modules/                     # 【1. 业务区】跨模块仅通过对方 index.ts (application 门面) 协作
 │   ├── orders/
 │   │   ├── index.ts             # 仅导出 application 门面与公开事件类型
 │   │   ├── interfaces/          # HTTP 路由/Controller + 请求响应校验 Schema（如 Zod/Valibot）
@@ -88,7 +139,7 @@ src/
 │
 ├── exceptions/                  # 【3. 异常体系（纯语义层与框架拦截器分离）】
 │   ├── business-error.ts        # [无框架] ErrorCode 接口、BaseErrorCode、唯一默认 BusinessError
-│   └── handler/                 # [带框架] 全局异常拦截中间件（无外部契约时默认返回 HTTP 200 + ApiResponse 失败体，已有契约从契约）
+│   └── handler/                 # [带框架] 全局异常拦截中间件（无外部契约默认 HTTP 200 + ApiResponse 失败体）
 │
 ├── types/                       # 【4. 无框架公共类型】
 │   ├── enums/                   # 跨模块公共枚举
@@ -99,7 +150,7 @@ src/
 
 ### 2. 统一响应与 `BusinessError` 代码示例
 
-以下为代码形态示例，具体业务错误码（以 `orders` 域为例）按项目实际契约调整：
+具体业务错误码按项目契约调整（以下以 `orders` 域为例）：
 
 ```ts
 // 1. src/types/dto/api-response.ts（零框架依赖）
@@ -153,26 +204,40 @@ export const OrderErrorCode = {
 
 ## 三、机械护栏：Linter + dependency-cruiser
 
-### 1. 结构约束规则示例（以 ESLint Flat Config 为例）
+### 1. 结构约束规则示例（ESLint Flat Config）
 
-沿用项目既有 Linter（如 ESLint、Biome、Oxlint）；全新项目由脚手架或 `eslint --init` 生成基础配置，再合并以下结构规则片段（路径、扩展名与受限网络客户端如 `fetch`/`axios` 按项目实际替换）：
+沿用项目既有 Linter（ESLint、Biome、Oxlint）。若基础配置已声明 `no-restricted-*`，合并时将原有选项并入同一规则对象（Flat Config 同名规则直接覆盖）。本地模块路径边界交由下方 `dependency-cruiser` 拦截：
 
 ```js
 // 合并到既有 eslint.config.{mjs,ts} 的规则片段示例
+const NO_DIRECT_HTTP_MSG = "展示组件禁止直接发起网络请求，请经同域 api/ 封装访问。";
+
 const architectureRules = [
   {
     files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/**", "src/api/generated/**", "**/routeTree.gen.ts"],
     rules: {
       "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
     },
   },
-  // 前端项目按需启用：禁止展示组件直接发裸网络请求（如使用 axios 等库，同步加 no-restricted-imports）
+  // 前端启用：限制展示组件调用全局 fetch 或第三方 HTTP 包
   {
-    files: ["src/features/*/components/**/*.{ts,tsx}"],
+    files: ["src/components/**/*.{ts,tsx}", "src/features/*/components/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-globals": [
+      "no-restricted-globals": ["error", { name: "fetch", message: NO_DIRECT_HTTP_MSG }],
+      "no-restricted-properties": [
         "error",
-        { name: "fetch", message: "展示组件禁止直接发起网络请求，请经同域数据层与共享客户端访问。" },
+        { object: "window", property: "fetch", message: NO_DIRECT_HTTP_MSG },
+        { object: "globalThis", property: "fetch", message: NO_DIRECT_HTTP_MSG },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "axios", message: NO_DIRECT_HTTP_MSG },
+            { name: "ky", message: NO_DIRECT_HTTP_MSG },
+          ],
+        },
       ],
     },
   },
@@ -181,31 +246,129 @@ const architectureRules = [
 
 ### 2. dependency-cruiser 依赖红线示例
 
-先执行 `npx depcruise --init`（或等价包管理器命令）生成包含 `options.tsConfig` 与 `doNotFollow` 的基座配置，再将以下 `forbidden` 规则片段按项目实际根目录、横切目录名与文件后缀裁剪后合并入 `forbidden` 数组：
+安装依赖并生成非交互基座配置（保留 `options.tsConfig`、`doNotFollow` 与 `not-to-unresolvable`）：
+
+```bash
+bun add -D dependency-cruiser && bunx depcruise --init oneshot
+```
+
+> Vite 根 `tsconfig.json` 通常是仅含 `references` 的 solution-style 文件，不含 `paths`。确认 `.dependency-cruiser.cjs` 的 `options.tsConfig.fileName` 指向含 `paths` 的 `tsconfig.app.json`（或主 tsconfig），否则 `@/` 解析失败会让路径规则静默假绿。Monorepo 在各子包目录分别执行，或按包根改写 `^src/` 前缀。
+
+按项目形态（前端或后端）裁剪下方 `forbidden` 规则合并进配置：
 
 ```text
-后端规则：
-  [1] modules/*/domain/               ──✕──▶ interfaces / application / infrastructure / 带框架横切区
-  [2] types / utils / business-error  ──✕──▶ modules / 带框架横切区
-  [3] modules/*/infrastructure/       ──✕──▶ modules/*/interfaces/
-  [4] modules/*/interfaces/           ──✕──▶ domain/repository / infrastructure / persistence
-  [5] modules/<A>/                    ──✕──▶ modules/<B>/(interfaces|domain|infrastructure)/ 且无循环依赖
-
 前端规则：
-  [6] shared/                         ──✕──▶ features/
-  [7] features/<A>/                   ──✕──▶ features/<B>/* (仅允许 features/<B>/index)
+  [F1] api / components / hooks / lib / stores / types / config  ──✕──▶ features / routes / pages
+  [F2] components/ui/                                            ──✕──▶ components/(非 ui) · stores/ · lib/(api-client|query-client)
+  [F3] types/ · lib/utils(.ts|/)                                 ──✕──▶ api / components / hooks / stores / config / routes / pages / features / lib/(api-client|query-client)
+  [F4] features/                                                 ──✕──▶ routes / pages
+  [F5] routes / pages / features/<A>/                            ──✕──▶ features/<B>/* (仅允许 features/<B>/index)
+  [F6] features/*/(schemas|model)                                ──✕──▶ UI / hooks / stores / config / routes / api / api-client / react / @tanstack / zustand / axios / ky
+  [F7] components/** · features/*/components/**                  ──✕──▶ lib/api-client（全局 components/** 同时 ──✕──▶ src/api/）
+  [F8] src/**                                                    ──✕──▶ 循环依赖（覆盖 features 环与 stores <-> api-client 环）
+
+后端规则：
+  [B1] modules/*/domain/               ──✕──▶ interfaces / application / infrastructure / 横切区 / Web 与 ORM 外部包
+  [B2] types / utils / business-error  ──✕──▶ modules / 横切区
+  [B3] modules/*/infrastructure/       ──✕──▶ modules/*/interfaces/
+  [B4] modules/*/interfaces/           ──✕──▶ domain/repository / infrastructure / persistence
+  [B5] modules/<A>/                    ──✕──▶ modules/<B>/(interfaces|domain|infrastructure)/ 且无循环依赖
 ```
 
 ```js
-// 合并到 depcruise --init 生成配置的 forbidden 数组片段示例
+// 合并到 .dependency-cruiser.cjs 的 forbidden 数组片段示例（按项目形态裁剪前端或后端段）
 const forbidden = [
-  // --- 后端规则示例（Node / TS 服务） ---
+  // --- 前端规则（Vite SPA） ---
+  {
+    name: "shared-layers-must-not-depend-on-features-or-routes",
+    severity: "error",
+    from: { path: "^src/(api|components|hooks|lib|stores|types|config)/" },
+    to: { path: "^src/(features|routes|pages)/" },
+  },
+  {
+    name: "ui-primitives-must-stay-isolated",
+    severity: "error",
+    from: { path: "^src/components/ui/" },
+    to: {
+      path: "^src/(components/|stores/|lib/(api-client|query-client)(\\.|/))",
+      pathNot: "^src/components/ui/",
+    },
+  },
+  {
+    name: "pure-frontend-types-and-utils-must-stay-independent",
+    severity: "error",
+    from: { path: "^src/(types/|lib/utils(\\.ts$|/))" },
+    to: {
+      path: "^src/(api|components|hooks|stores|config|routes|pages|features)/|^src/lib/(api-client|query-client)(\\.|/)",
+    },
+  },
+  {
+    name: "features-must-not-depend-on-routes",
+    severity: "error",
+    from: { path: "^src/features/" },
+    to: { path: "^src/(routes|pages)/" },
+  },
+  {
+    // 前端门面兼容 .ts/.tsx，后端固定 .ts
+    name: "no-route-into-feature-internals",
+    severity: "error",
+    from: { path: "^src/(routes|pages)/" },
+    to: {
+      path: "^src/features/[^/]+/",
+      pathNot: "^src/features/[^/]+/index\\.tsx?$",
+    },
+  },
+  {
+    name: "no-cross-feature-internals",
+    severity: "error",
+    from: { path: "^src/features/([^/]+)/" },
+    to: {
+      path: "^src/features/[^/]+/",
+      pathNot: ["^src/features/$1/", "^src/features/[^/]+/index\\.tsx?$"],
+    },
+  },
+  {
+    name: "feature-model-must-stay-pure",
+    severity: "error",
+    from: { path: "^src/features/[^/]+/(schemas|model)(\\.ts$|/)" },
+    to: {
+      path: "^src/(api|components|hooks|stores|config|routes|pages)/|^src/lib/(api-client|query-client)(\\.|/)|^src/features/[^/]+/(api|components)(/|\\.tsx?$)|^node_modules/(react|react-dom|@tanstack|zustand|axios|ky)(/|$)",
+    },
+  },
+  {
+    name: "ui-components-must-not-import-api-client",
+    severity: "error",
+    from: { path: "^src/(components/|features/[^/]+/components/)" },
+    to: { path: "^src/lib/api-client(\\.|/)" },
+  },
+  {
+    name: "shared-components-must-not-import-api",
+    severity: "error",
+    from: { path: "^src/components/" },
+    to: { path: "^src/api/" },
+  },
+  {
+    name: "no-src-cycles",
+    severity: "error",
+    from: { path: "^src/" },
+    to: { circular: true },
+  },
+  // --- 后端规则（Node / TS 服务） ---
   {
     name: "domain-must-not-depend-on-outer-layers-or-framework",
     severity: "error",
     from: { path: "^src/modules/[^/]+/domain/" },
     to: {
       path: "^src/(modules/[^/]+/(interfaces|application|infrastructure)|config|middlewares|persistence|exceptions/handler)/",
+    },
+  },
+  {
+    // 按项目实际 Web / ORM 框架包名裁剪
+    name: "domain-must-not-depend-on-external-frameworks",
+    severity: "error",
+    from: { path: "^src/modules/[^/]+/domain/" },
+    to: {
+      path: "^node_modules/(express|hono|fastify|@nestjs|drizzle-orm|@prisma/client|typeorm)(/|$)",
     },
   },
   {
@@ -241,28 +404,12 @@ const forbidden = [
     from: { path: "^src/modules/" },
     to: { circular: true },
   },
-  // --- 前端规则示例（Web 应用） ---
-  {
-    name: "shared-must-not-depend-on-features",
-    severity: "error",
-    from: { path: "^src/shared/" },
-    to: { path: "^src/features/" },
-  },
-  {
-    name: "no-cross-feature-internals",
-    severity: "error",
-    from: { path: "^src/features/([^/]+)/" },
-    to: {
-      path: "^src/features/[^/]+/",
-      pathNot: ["^src/features/$1/", "^src/features/[^/]+/index\\.tsx?$"],
-    },
-  },
 ];
 ```
 
 ## 四、验证命令
 
-将 `dependency-cruiser` 挂入项目 `lint` 或独立脚本（如 `lint:arch`），沿用目标项目既有包管理器（新项目默认 `bun`），无构建产物时以类型检查（如 `tsc --noEmit`）替代 `build`。以下为默认脚本名示例：
+在 `package.json` 的 `scripts` 中挂载 `"lint:arch": "depcruise src --config .dependency-cruiser.cjs"`（沿用项目既有包管理器与测试框架，全新项目默认 `bun` 与 `Vitest`；无构建产物时以 `tsc --noEmit` 替代 `build`）：
 
 ```bash
 bun run lint && bun run lint:arch && bun run build && bun run test

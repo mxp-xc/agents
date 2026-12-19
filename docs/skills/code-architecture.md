@@ -19,7 +19,7 @@
 | [references/coding-standards-template.md](../../skills/code-architecture/references/coding-standards-template.md) | 目标仓库 `docs/CODING_STANDARDS.md` 规范模板 |
 | [references/stacks/java.md](../../skills/code-architecture/references/stacks/java.md) | Java / Spring Boot 目录示例、起手选型、正反模式与自动化护栏 |
 | [references/stacks/python.md](../../skills/code-architecture/references/stacks/python.md) | Python / FastAPI / CLI 目录示例、异常与迁移规范及自动化护栏 |
-| [references/stacks/typescript-web.md](../../skills/code-architecture/references/stacks/typescript-web.md) | 前端 Web 与 Node/TS 后端目录示例、错误模型及自动化护栏 |
+| [references/stacks/typescript-web.md](../../skills/code-architecture/references/stacks/typescript-web.md) | 前端 Web（Vite SPA 默认选型、数据流与错误边界）与 Node/TS 后端目录示例、错误模型及自动化护栏 |
 | [agents/openai.yaml](../../skills/code-architecture/agents/openai.yaml) | 展示名称、简述、默认提示词与 `allow_implicit_invocation: true` 策略 |
 
 ## 扩展约定

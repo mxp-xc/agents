@@ -15,10 +15,10 @@
 
 | 区域 | 目录路径 | 职责边界 |
 | --- | --- | --- |
-| 业务模块 | `<如 modules/orders 或 services/orders>` | `<一句话说明该域核心主表与业务职责>` |
+| 业务模块 | `<如 modules/orders、services/orders 或前端 features/orders>` | `<一句话说明该域核心主表或视图与业务职责>` |
 | 业务模块 | `<如 modules/account 或 services/account>` | `<一句话说明该域核心主表与业务职责>` |
-| 带框架横切区 | `<如 config, filters/middlewares, exceptions/handler(s), persistence 或 core>` | 框架装配、鉴权/追踪拦截、全局异常处理器、公共持久基建 |
-| 无框架公共区 | `<如 types, utils, exceptions 或 shared>` | 零框架共享枚举、值对象、纯工具`<；服务端 API 另含统一响应、单一默认业务异常/错误与 ErrorCode 契约>` |
+| 带框架横切区 | `<如后端 config, filters/middlewares, exceptions/handler(s), persistence 或前端 components, hooks, lib/api-client, lib/query-client, stores, config>` | 框架装配、鉴权/追踪拦截、全局异常处理器、公共持久或前端 UI/请求/会话基建 |
+| 无框架公共区 | `<如 types, utils, exceptions 或前端 types, lib/utils>` | 零框架共享枚举、值对象、纯工具`<；服务端 API 另含统一响应、单一默认业务异常/错误与 ErrorCode 契约>` |
 
 ## 2. 目录结构与依赖红线
 
@@ -27,7 +27,7 @@
 ```
 
 ```text
-<仅保留本仓库所选架构档位对应的单向依赖图（如 DDD 四层、后端务实分层或前端 app -> features -> shared），删除未选用档位>
+<仅保留本仓库所选架构档位对应的单向依赖图（如 DDD 四层、后端务实分层，或前端 routes -> features -> 共享区且 routes 可直接依赖共享区），删除未选用档位>
 ```
 
 - `<核心业务层>` 仅依赖标准库与 `<无框架公共区>`，不依赖 `<接入层>`、`<持久/基础设施层>` 或任何带框架横切目录。
@@ -54,9 +54,9 @@
 
 | 横切能力 | 集中入口位置 | 约定说明 |
 | --- | --- | --- |
-| 认证与身份上下文 | `<如 filters/AuthFilter 或 api/deps.py>` | `<说明如何解析身份并向业务层传递当前操作者>` |
-| 请求追踪与日志 | `<如 Trace 入口或 core/middleware.py>` | `<说明 X-Trace-Id 响应头与日志上下文绑定方式>` |
-| 全局异常拦截 | `<如 exceptions/handler/GlobalExceptionHandler 或 exceptions/handlers.py>` | `<说明业务异常与校验异常如何转为统一响应>` |
+| 认证与身份上下文 | `<如 filters/AuthFilter、api/deps.py 或前端 stores/auth-store.ts + routes/_authenticated>` | `<说明如何解析身份并向业务层传递当前操作者，或前端如何维护会话并在 401/登出时清理缓存>` |
+| 请求追踪与日志 | `<如 Trace 入口、core/middleware.py 或前端 lib/api-client.ts>` | `<说明 X-Trace-Id 响应头与日志上下文绑定或前端提取方式>` |
+| 全局异常拦截 | `<如 exceptions/handler/GlobalExceptionHandler、exceptions/handlers.py 或前端 lib/query-client.ts + routes/__root.tsx>` | `<说明业务异常与校验异常如何转为统一响应，或前端全局 onError 与 errorComponent 兜底方式>` |
 | 数据库迁移`<（无 DB 则删除本行）>` | `<如 alembic/、db/migration/ 或 prisma/migrations/>` | `<Schema 演进唯一入口，运行时通过迁移建表而不自动建表>` |
 
 ## 5. 自动化架构护栏与验证命令

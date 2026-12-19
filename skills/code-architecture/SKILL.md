@@ -71,7 +71,7 @@ description: "Bootstrap or reorganize code architecture: directory skeleton, lay
 1. 层间单向依赖（接入层不跳过业务层写库，持久层不反向依赖接入层）。
 2. 核心业务/领域层不依赖外部框架与带框架横切区。
 3. 无框架公共区保持独立，不反向依赖业务区或带框架横切区。
-4. 多业务模块仅经公开门面协作且无循环依赖；前端附加公共区不依赖特性区、展示组件不直接发起网络请求；含关系型数据库时补齐迁移漂移检查。
+4. 多业务模块仅经公开门面协作且无循环依赖；前端附加共享区不依赖业务功能域（`features/`）、展示组件不直接发起网络请求；含关系型数据库时补齐迁移漂移检查。
 
 验证护栏有效性的 *red* 检查：向任一受保护层插入一条临时越界 import，运行护栏确认变红报错后立即撤销，再复跑确认恢复全绿。
 
@@ -79,7 +79,7 @@ description: "Bootstrap or reorganize code architecture: directory skeleton, lay
 
 ### 4. 交付 1 个标杆垂直切片（Walking Skeleton）
 
-选取 1 个核心业务用例，按蓝图实现贯穿接入层、应用/服务层、领域/核心层到持久化的纵向切片（含关系型数据库时附带首条基线迁移），配套真实集成与单元测试。若任务仅为已上线系统补齐规范与护栏，以既有核心用例作为验证切片，保留正常运行的业务代码。
+选取 1 个核心业务用例，按蓝图实现贯穿接入层、应用/服务层、领域/核心层到持久化的纵向切片（含关系型数据库时附带首条基线迁移），配套真实集成与单元测试；纯前端项目交付 1 条贯穿路由、业务页、数据 Hook 与 HTTP 客户端的切片，配合真实后端或 MSW 集成测试。若任务仅为已上线系统补齐规范与护栏，以既有核心用例作为验证切片，保留正常运行的业务代码。
 
 未上线早期代码按 [architecture-principles.md](references/architecture-principles.md) 的重整顺序推进：先将耦合最重的核心模块重整为标杆切片并跑绿全套检查，再分批迁移其余模块。
 
@@ -98,7 +98,7 @@ description: "Bootstrap or reorganize code architecture: directory skeleton, lay
 1. 强类型状态流转：用强类型枚举或值对象封装业务状态与合法转移判断，替代裸字符串驱动流转。
 2. 统一响应与单一业务错误模型：HTTP 服务端 API 无外部契约冲突时采用统一响应结构与追踪头（默认细节见 [architecture-principles.md](references/architecture-principles.md)）；全系统收敛到单一默认业务异常/错误类型（如 `BusinessException` / `BusinessError`），各模块独立维护全大写点分层错误码。
 3. 横切能力集中前置：鉴权解析、请求追踪、入参格式校验与全局异常拦截收口在集中入口一次完成。
-4. 契约与存储分离：对外契约模型（DTO/Schema）、核心领域模型与存储实体分离建模，跨模块共享按职责归入无框架公共区（如 `types/`、`utils/` 或 `shared/`）。
+4. 契约与存储分离：对外契约模型（DTO/Schema）、核心领域模型与存储实体分离建模，跨模块共享按职责归入无框架公共区（如 `types/`、`utils/` 或 `lib/utils`）。
 
 ## 约束与降级策略
 
