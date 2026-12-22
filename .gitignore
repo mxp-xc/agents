@@ -1,4 +1,5 @@
 temp/
+.openidea/
 
 .venv/
 __pycache__/

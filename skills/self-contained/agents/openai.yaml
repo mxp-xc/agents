@@ -1,0 +1,7 @@
+interface:
+  display_name: "Self-Contained"
+  short_description: "Make docs, code, and configs work outside this chat and machine"
+  default_prompt: "Use $self-contained to remove conversation shorthand and host-specific bindings so docs stay readable and code or configs run cleanly on another machine."
+
+policy:
+  allow_implicit_invocation: false
