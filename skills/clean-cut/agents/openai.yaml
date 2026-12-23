@@ -1,0 +1,7 @@
+interface:
+  display_name: "Clean Cut"
+  short_description: "Deliver final state with no leftovers or transitional forms"
+  default_prompt: "Use $clean-cut to deliver this task straight to its final state, removing transitional forms, intermediate artifacts, and related legacy leftovers."
+
+policy:
+  allow_implicit_invocation: false

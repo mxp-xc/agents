@@ -19,3 +19,4 @@
 - [project-atlas](skills/project-atlas.md)：既有工程业务与架构图谱测绘技能的目录职责、维护边界与验证方式。
 - [mxc-setup](skills/mxc-setup.md)：个人项目模块化初始化技能（含本地规则与 worktree 初始化 CLI）的目录职责、扩展约定与验证方式。
 - [self-contained](skills/self-contained.md)：文档、代码与配置自包含交付技能的触发边界、分支结构、与 `clean-cut` 的分工和验证方式。
+- [clean-cut](skills/clean-cut.md)：终态直达与遗留清理技能的触发边界、分支参考、与 `self-contained` 的分工和验证方式。
