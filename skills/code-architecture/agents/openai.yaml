@@ -1,7 +1,7 @@
 interface:
   display_name: "Code Architecture"
   short_description: "Bootstrap code architecture, standards, and guardrails"
-  default_prompt: "Use $code-architecture to inspect this repository, propose a 1-page architecture blueprint fitted to its stage and stack, and establish docs/CODING_STANDARDS.md, automated boundary guardrails, and a reference vertical slice as needed."
+  default_prompt: "Use $code-architecture to inspect this repo, draft a 1-page blueprint fitted to its stage and stack when no standards exist, and set up docs/CODING_STANDARDS.md, boundary guardrails with remediation hints, and a reference vertical slice."
 
 policy:
   allow_implicit_invocation: true

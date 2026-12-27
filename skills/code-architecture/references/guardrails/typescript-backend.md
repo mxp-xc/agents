@@ -1,19 +1,15 @@
 # TypeScript / Node 后端机械架构护栏
 
-在项目目录骨架与标杆垂直切片就位后，接入 Oxc（Oxlint + tsrs + Oxfmt）与 `dependency-cruiser` 并完成 `red-green` 探针验证。
-
-## 一、Oxlint + Oxfmt 配置（纯后端版）
+## 一、Oxlint + Oxfmt 配置
 
 ```bash
 bun add -D oxlint tsrs oxfmt typescript dependency-cruiser
 ```
 
 关键约束：
-- 安装 `tsrs` 后 Oxlint 自动将其作为类型感知后端（备选 `oxlint-tsgolint`）；`options.typeAware` 仅能写在根配置。
-- **保留 `typescript` 开发依赖**：`dependency-cruiser` 依赖 `typescript` 编译器 API（版本满足 `>=2 <7 || >=7.1 <8`），即使类型检查由 `tsrs` 执行也不可省略，且须在 `depcruise --init` 之前安装。
-- `plugins` 会覆盖默认插件集，须显式保留 `"oxc"`；纯后端不含 `"react"` 插件与 `sortTailwindcss`（保留不存在样式表的 `sortTailwindcss` 会导致 `oxfmt` 报错）。
-- `oxlint.config.ts` 需要 Node.js 解析配置，纯 Bun 且无 Node 环境改用 `.oxlintrc.json`（同目录二选一）。
-- 全量类型检查交由第三节的独立 `typecheck` 执行，避免 `typeCheck: true` 跳过 `ignorePatterns` 或在 CI 重复检查。
+- 安装 `tsrs` 后 Oxlint 自动将其作为类型感知后端（备选 `oxlint-tsgolint`）；`options.typeAware` 仅能写在根配置；全量类型检查交由第三节独立 `typecheck` 执行，避免 `typeCheck: true` 跳过 `ignorePatterns`。
+- `plugins` 会覆盖默认插件集，须显式保留 `"oxc"`；后端不含 `"react"` 插件与 `sortTailwindcss`（保留不存在样式表的 `sortTailwindcss` 会导致 `oxfmt` 报错）。
+- `oxlint.config.ts` 需要 Node.js 解析配置，纯 Bun 且无 Node 环境改用 `.oxlintrc.json`（二选一）。
 
 ```ts
 // oxlint.config.ts
@@ -21,15 +17,11 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   plugins: ["oxc", "typescript", "unicorn", "import"],
-  categories: {
-    correctness: "error",
-  },
-  options: {
-    typeAware: true,
-  },
+  categories: { correctness: "error" },
+  options: { typeAware: true },
   ignorePatterns: ["dist/**", "drizzle/**"],
   rules: {
-    "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
+    "max-lines": ["warn", { max: 350, skipBlankLines: true, skipComments: true }],
     "typescript/no-floating-promises": "error",
   },
 });
@@ -44,81 +36,93 @@ export default defineConfig({
 }
 ```
 
-## 二、`dependency-cruiser` 依赖红线
+## 二、带修复提示的 `dependency-cruiser` 依赖红线
 
-先在已安装 `typescript` 的前提下执行非交互初始化生成完整基座（**保留生成的 `options.tsConfig`、`doNotFollow` 与 `not-to-unresolvable`，不要整文件覆盖**），按所选档位合并下方 `forbidden` 规则后运行 `bun run format` 对齐格式：
+执行非交互初始化生成完整基座（**保留生成的 `options.tsConfig`、`doNotFollow` 与 `not-to-unresolvable`，不要整文件覆盖**），合并下方 `forbidden` 规则后运行 `bun run format` 对齐格式：
 
 ```bash
 bunx depcruise --init oneshot
 ```
 
 **防假绿陷阱与存量基线（必查）**：
-- **`0 modules` / `missing-tsc-transpiler` 静默假绿**：未安装 `typescript` 时 `depcruise` 会扫描 0 个模块并退出 0；若 `--init oneshot` 早于 `typescript` 安装执行，会生成 `extensions: []` 导致 `#/` 子路径导入全部 unresolvable——删掉 `.dependency-cruiser.cjs` 重新 init，确认 `enhancedResolveOptions.extensions` 非空。使用 `node:async_hooks`（`AsyncLocalStorage`）时，需放行或移除默认模板 `no-deprecated-core` 中的 `^async_hooks$` 误报。
+- **保留 `typescript` 且先于 `depcruise --init` 安装**：`dependency-cruiser` 依赖 `typescript` 编译器 API（版本满足 `>=2 <7 || >=7.1 <8`）；未安装时会扫描 `0 modules` 静默退出 0，若 `--init oneshot` 早于安装执行会生成 `extensions: []` 导致 `#/` 导入全部 unresolvable（删掉配置重跑 init，确认 `enhancedResolveOptions.extensions` 含 `.ts`）。使用 `node:async_hooks`（`AsyncLocalStorage`）时，放行或移除默认模板 `no-deprecated-core` 中的 `^async_hooks$` 误报。
 - **外部包路径正则**：统一用 `(^|/)node_modules/` 而非 `^node_modules/`，兼容 `bun` isolated linker 与 `pnpm` 解析后的真实软链路径。
-- **Monorepo 与存量基线冻结**：Monorepo 在各子包目录分别执行（或改写 `^src/` 前缀）。既有项目或未上线分批重整时，运行 `bunx depcruise-baseline src --config .dependency-cruiser.cjs` 生成 `.dependency-cruiser-known-violations.json` 并在校验脚本加 `--ignore-known`，历史大文件在 `oxlint.config.ts` 的 `overrides` 豁免。
-
-### 1. L1 模块化 DDD 规则（`src/modules/`）
+- **Monorepo 与存量基线冻结**：Monorepo 在各子包目录分别执行（跨 Workspace 边界由各包 `package.json` 的 `exports` 守住）。既有项目或未上线分批重整时，运行 `bunx depcruise-baseline src --config .dependency-cruiser.cjs` 生成 `.dependency-cruiser-known-violations.json` 并在校验脚本加 `--ignore-known`。
 
 ```js
-// 合并到 .dependency-cruiser.cjs 的 forbidden 数组（按实际 Web / ORM 框架包名裁剪）
+// 合并到 .dependency-cruiser.cjs 的 forbidden 数组（每条含修复提示 comment，配合 --output-type err-long 输出）
+const WEB_PKGS = "(^|/)node_modules/(express|hono|@hono|fastify|@nestjs)(/|$)";
+const ORM_PKGS = "(^|/)node_modules/(drizzle-orm|@prisma/client|typeorm)(/|$)";
+const ROOT_INFRA = "^src/(config|middlewares|handlers|persistence|gateways)(\\.ts$|/)";
+
 const forbidden = [
   {
-    name: "domain-must-not-depend-on-outer-layers-or-framework",
-    severity: "error",
-    from: { path: "^src/modules/[^/]+/domain/" },
-    to: {
-      path: "^src/(modules/[^/]+/(interfaces|application|infrastructure)|config|middlewares|persistence|exceptions/handler)/",
-    },
-  },
-  {
-    name: "domain-must-not-depend-on-external-frameworks",
-    severity: "error",
-    from: { path: "^src/modules/[^/]+/domain/" },
-    to: {
-      path: "(^|/)node_modules/(express|hono|@hono|fastify|@nestjs|drizzle-orm|@prisma/client|typeorm)(/|$)",
-    },
-  },
-  {
-    name: "pure-types-utils-exceptions-must-stay-independent",
-    severity: "error",
-    from: { path: "^src/(types/|utils/|exceptions/[^/]+\\.ts$)" },
-    to: {
-      path: "^src/(modules|config|middlewares|persistence|exceptions/handler)/|(^|/)node_modules/(express|hono|@hono|fastify|@nestjs|drizzle-orm|@prisma/client|typeorm)(/|$)",
-    },
-  },
-  {
-    name: "application-must-not-depend-on-interfaces",
-    severity: "error",
-    from: { path: "^src/modules/[^/]+/application/" },
-    to: { path: "^src/modules/[^/]+/interfaces/" },
-  },
-  {
-    name: "infrastructure-must-not-depend-on-interfaces",
-    severity: "error",
-    from: { path: "^src/modules/[^/]+/infrastructure/" },
-    to: { path: "^src/modules/[^/]+/interfaces/" },
-  },
-  {
-    // 兼容 domain/repository/ 子目录与放平后的 domain/*-repository.ts
-    name: "interfaces-must-not-depend-on-repositories-or-persistence",
-    severity: "error",
-    from: { path: "^src/modules/[^/]+/interfaces/" },
-    to: {
-      path: "^src/(modules/[^/]+/(domain/(repository/|[^/]+-repository\\.ts$)|infrastructure/)|persistence/)",
-    },
-  },
-  {
-    // 模块门面固定为 index.ts（仅导出 application 门面与公开事件类型）
-    name: "no-cross-module-internals",
+    name: "no-cross-module-internals-or-tables",
+    comment: "禁止跨模块直引内部文件或表 Schema。请改为从 src/modules/<target>/index.ts 公开门面导入，或通过领域事件解耦。",
     severity: "error",
     from: { path: "^src/modules/([^/]+)/" },
-    to: {
-      path: "^src/modules/[^/]+/",
-      pathNot: ["^src/modules/$1/", "^src/modules/[^/]+/index\\.ts$"],
-    },
+    to: { path: "^src/modules/[^/]+/", pathNot: ["^src/modules/$1/", "^src/modules/[^/]+/index\\.ts$"] },
+  },
+  {
+    name: "entrypoints-must-use-module-index",
+    comment: "worker.ts / cli.ts 等入口仅可从 src/modules/<target>/index.ts 公开门面导入，禁止直连模块内部文件。",
+    severity: "error",
+    from: { path: "^src/(worker|cli)(\\.ts$|/)" },
+    to: { path: "^src/modules/[^/]+/", pathNot: "^src/modules/[^/]+/index\\.ts$" },
+  },
+  {
+    name: "module-index-must-not-export-internals",
+    comment: "模块公开门面 index.ts 禁止暴露 table/repo/infrastructure/interfaces，请仅导出服务门面、公开类型与领域事件。",
+    severity: "error",
+    from: { path: "^src/modules/[^/]+/index\\.ts$" },
+    to: { path: "^src/modules/[^/]+/(table|repo|infrastructure|interfaces)(\\.ts$|/)" },
+  },
+  {
+    name: "routes-must-not-bypass-service-to-persistence",
+    comment: "routes/interfaces 禁止绕过 service/application 直调 repo、table、infrastructure 或 ORM。",
+    severity: "error",
+    from: { path: "^src/modules/[^/]+/(routes|interfaces)(\\.ts$|/)" },
+    to: { path: `^src/(modules/[^/]+/(repo|table|infrastructure)(\\.ts$|/)|persistence/)|${ORM_PKGS}` },
+  },
+  {
+    name: "service-and-persistence-must-not-depend-on-web-layer",
+    comment: "service/application/repo/infrastructure 禁止反向依赖 routes/interfaces 或 Web 框架，请将 HTTP 协议解析留在接入层。",
+    severity: "error",
+    from: { path: "^src/modules/[^/]+/(service|state|repo|table|application|domain|infrastructure)(\\.ts$|/)" },
+    to: { path: `^src/(modules/[^/]+/(routes|interfaces)(\\.ts$|/)|(middlewares|handlers)(\\.ts$|/))|${WEB_PKGS}` },
+  },
+  {
+    name: "state-and-domain-must-stay-pure",
+    comment: "state 与 domain 层须保持纯内存可测，禁止依赖 repo、table、infrastructure、ORM 或 IO 基础设施。",
+    severity: "error",
+    from: { path: "^src/modules/[^/]+/(state|domain)(\\.ts$|/)" },
+    to: { path: `^src/modules/[^/]+/(routes|interfaces|service|application|repo|table|infrastructure)(\\.ts$|/)|${ROOT_INFRA}|${ORM_PKGS}` },
+  },
+  {
+    // 局部或全量 DDD 模块生效（普通模块无 application/ 目录时零误报）
+    name: "ddd-application-must-not-depend-on-infrastructure-or-orm",
+    comment: "DDD application 层禁止直连 infrastructure/ 或 ORM 包，请依赖 domain/ 中定义的 Repository Port 接口。",
+    severity: "error",
+    from: { path: "^src/modules/[^/]+/application/" },
+    to: { path: `^src/(modules/[^/]+/infrastructure/|persistence/)|${ORM_PKGS}` },
+  },
+  {
+    name: "root-infra-must-not-depend-on-modules",
+    comment: "根包基础设施目录禁止反向依赖 src/modules/ 业务模块，请通过参数或公共接口反转依赖。",
+    severity: "error",
+    from: { path: ROOT_INFRA },
+    to: { path: "^src/modules/" },
+  },
+  {
+    name: "pure-common-must-stay-framework-free",
+    comment: "src/{errors,types,utils} 须保持零外部框架与零业务模块依赖，带 Web/ORM 依赖的代码移入根包对应设施目录。",
+    severity: "error",
+    from: { path: "^src/(errors|types|utils)(\\.ts$|/)" },
+    to: { path: `^src/modules/|${ROOT_INFRA}|${WEB_PKGS}|${ORM_PKGS}` },
   },
   {
     name: "no-module-cycles",
+    comment: "禁止业务模块间循环依赖，请提取共享类型至 src/types/ 或改用领域事件解耦。",
     severity: "error",
     from: { path: "^src/modules/" },
     to: { circular: true },
@@ -126,66 +130,30 @@ const forbidden = [
 ];
 ```
 
-### 2. 单域务实分层替换段（省略 `src/modules/` 时）
-
-采用 `src/api` -> `src/services` -> `src/repositories` + `src/db` 时，用以下规则替代上方 `modules/` 规则（防止正则匹配 0 文件静默假绿）：
-
-```js
-const forbidden = [
-  {
-    name: "api-must-not-bypass-services",
-    severity: "error",
-    from: { path: "^src/api/" },
-    to: { path: "^src/(repositories|db|persistence)/" },
-  },
-  {
-    name: "services-must-not-depend-on-api-or-web-frameworks",
-    severity: "error",
-    from: { path: "^src/services/" },
-    to: {
-      path: "^src/(api|middlewares|exceptions/handler)/|(^|/)node_modules/(express|hono|@hono|fastify)(/|$)",
-    },
-  },
-  {
-    name: "repositories-and-db-must-not-depend-on-api-or-services",
-    severity: "error",
-    from: { path: "^src/(repositories|db)/" },
-    to: { path: "^src/(api|services)/" },
-  },
-  {
-    name: "pure-types-utils-exceptions-must-stay-independent",
-    severity: "error",
-    from: { path: "^src/(types/|utils/|exceptions/[^/]+\\.ts$)" },
-    to: {
-      path: "^src/(api|services|repositories|db|config|middlewares|persistence|exceptions/handler)/|(^|/)node_modules/(express|hono|@hono|fastify|@nestjs|drizzle-orm|@prisma/client|typeorm)(/|$)",
-    },
-  },
-  { name: "no-src-cycles", severity: "error", from: { path: "^src/" }, to: { circular: true } },
-];
-```
-
 ## 三、验证脚本、迁移漂移与 `red-green` 探针
 
-在 `package.json` 的 `scripts` 挂载：
+`package.json` 的 `scripts`（`lint:arch` 必带 `--output-type err-long` 打印 `comment`；使用 project references 时 `typecheck` 改 `-b`，未装 `tsrs` 换 `tsc`；`vitest run` 防 TTY 进入 watch）：
 
-- `"lint": "oxlint"`
-- `"typecheck": "tsrs --noEmit"`（使用 project references 时改为 `-b`；未装 `tsrs` 时换为 `tsc` 同等参数）
-- `"format": "oxfmt"` / `"format:check": "oxfmt --check"`
-- `"lint:arch": "depcruise src --config .dependency-cruiser.cjs"`
-- `"test": "vitest run"`（避免 TTY 下进入 watch 模式卡死）
-
-全量校验命令（纯源码运行无构建产物时省略 `build`）：
-
-```bash
-bun run lint && bun run typecheck && bun run format:check && bun run lint:arch && bun run test
+```json
+{
+  "scripts": {
+    "lint": "oxlint",
+    "typecheck": "tsrs --noEmit",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint:arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
+    "test": "vitest run"
+  }
+}
 ```
 
-含 Drizzle 迁移的后端项目，同步执行迁移历史与 CI 漂移门禁（`drizzle-kit check` 仅校验本地快照历史与并行分支冲突；字段重命名会触发交互提示，须先在本地生成提交）：
-
 ```bash
+# 全量校验（纯源码运行省略 build）
+bun run lint && bun run typecheck && bun run format:check && bun run lint:arch && bun run test
+# 含 Drizzle DB 时同步执行迁移历史与 CI 漂移门禁（字段重命名先在本地生成提交）
 bunx drizzle-kit check && bunx drizzle-kit generate && test -z "$(git status --porcelain -- drizzle/)"
 ```
 
-**`red-green` 探针（两项均需实测）**：
-1. **架构别名/主路径探针**：在 `domain/`（或 `services/`）中临时插入一条使用项目主导入方式（启用 `#/*` 时用 `#/` 别名）的越界导入（如引入 `hono` 或 `interfaces/`）-> 运行 `bun run lint:arch` 确认报红失败 -> 撤销并复跑全绿。
-2. **类型检查探针**：在 `src/` 任一文件临时植入一条类型错误 -> 运行 `bun run typecheck` 确认报红 -> 撤销并复跑全绿。
+**`red-green` 探针**：
+1. 在 `src/modules/orders/service.ts` 临时插入使用项目主导入方式（启用 `#/*` 时用 `#/` 别名）的越界导入（如 `hono` 或另一模块的 `table.ts`）-> 跑 `bun run lint:arch` 确认报红并打印 `comment` -> 撤销并复跑全绿。
+2. 在 `src/` 任一文件临时植入类型错误 -> 跑 `bun run typecheck` 确认报红 -> 撤销并复跑全绿。

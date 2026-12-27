@@ -1,72 +1,60 @@
 # 目标仓库 `docs/CODING_STANDARDS.md` 模板
 
-在目标仓库创建或补齐 `docs/CODING_STANDARDS.md` 时使用以下模板（落盘时将 `<...>` 替换为本仓库实际内容，删去不适用段落，不残留多档位或多语言双轨描述）。若目标仓库已有规范文档，保留全部既有约定，仅补齐缺失章节。
+落盘时替换 `<...>` 并删去不适用段落。保持精简（目标 ≤100 行）：只写架构地图、表所有权、非默认决策、验证命令与豁免项，不抄写 Linter 微规则或完整文件清单。
 
 ````markdown
 # CODING_STANDARDS
 
-> 本仓库架构边界、编码规范与代码审查基线。
+> 本仓库架构边界、数据归属与机械验证入口。
 
 ## 1. 架构定位与模块分工
 
 - 运行阶段：`<未上线早期开发 | 已上线运行中>`
-- 架构档位：`<务实分层 | L1 模块化 DDD | L2 六边形 DDD>`
+- 架构档位：`<普通项目（模块化单体 / 前端） | DDD（局部核心域 / 全量）>`
 - 核心技术栈：`<语言 / Web 框架 / 持久层与迁移工具 / 校验库 / 前端框架>`
 
-| 区域 | 目录路径 | 职责边界 |
+| 模块 / 区域 | 路径 | 公开门面与独占主表（或职责） |
 | --- | --- | --- |
-| 业务模块 | `<如 modules/orders、services/orders 或前端 features/orders>` | `<一句话说明该域核心主表或视图与业务职责>` |
-| 业务模块 | `<如 modules/account 或 services/account>` | `<一句话说明该域核心主表与业务职责>` |
-| 带框架横切区 | `<如后端 config, filters/middlewares, exceptions/handler(s), persistence 或前端 components, hooks, lib/api-client, lib/query-client, stores, config>` | 框架装配、鉴权/追踪拦截、全局异常处理器、公共持久或前端 UI/请求/会话基建 |
-| 无框架公共区 | `<如 types, utils, exceptions 或前端 types, lib/utils>` | 零框架共享枚举、值对象、纯工具`<；服务端另含单一默认业务异常/错误与 ErrorCode 契约>` |
+| `<orders>` | `<modules/orders 或 features/orders>` | 门面：`<OrderFacade / index.ts / interface.py>`；主表：`<orders, order_items>` |
+| `<inventory>` | `<modules/inventory>` | 门面：`<InventoryFacade / index.ts / interface.py>`；主表：`<stock_items>` |
+| 带框架基础设施 | `<如 config, web（或 middlewares + handlers）, persistence（或 db）, gateways；前端 components, hooks, lib, stores>` | 装配、追踪/鉴权、全局异常拦截、公共持久、外部防腐或前端共享 UI/请求基建 |
+| 无框架公共目录 | `<如 errors, types, utils 或前端 types, lib/utils>` | 零外部框架错误契约、共享值对象/Actor、纯无状态工具 |
 
-## 2. 目录结构与依赖红线
-
-```text
-<粘贴本仓库实际包/目录树，每个顶层目录附一句话职责>
-```
+## 2. 边界红线与模块依赖
 
 ```text
-<仅保留本仓库所选档位的单向依赖图（DDD 四层、后端务实分层或前端 routes -> features -> 共享区）>
+<仅保留本仓库实际单向依赖图，如：modules/A -> modules/B 公开门面；任意层 -> 无框架公共目录>
 ```
 
-- `<核心业务层>` 仅依赖标准库与 `<无框架公共区>`，独立于 `<接入层>`、`<持久/基础设施层>`、带框架横切区与外部框架包。
-- `<无框架公共区>` 保持独立，不依赖业务模块、带框架横切区或外部框架包。
-- `<持久/基础设施层>` 与 `<应用/服务层>` 不反向依赖 `<接入层>`；`<接入层>` 通过业务层访问写侧持久化实现。
-- `<多模块项目填写：modules/* 或 features/* 仅经公开门面或事件协作且无循环依赖；跨 ≥2 模块复用代码提入无框架公共区。单模块项目删去本条>`
+- 跨模块隔离：仅经公开门面或领域事件协作且无环；跨模块禁导内部实现与表模型，外键只存标量 ID。
+- 纵向与基建边界：接入层不直调持久层、不暴露存储实体；业务与持久层不反向依赖接入层；根包设施不依赖业务模块，无框架公共目录零外部框架依赖。
+- `<若含 DDD 模块：列出模块名并声明 domain 零 Web/ORM/SQL 依赖；无则删本条>`
+- `<若含 LLM/外部非确定性调用：声明收口在 gateways/ 并经强类型 Schema 收敛；无则删本条>`
 
-## 3. 响应协议、错误边界与领域建模
+## 3. 响应协议、错误边界与关键入口
 
-`<HTTP 服务端保留响应与追踪约定并替换为本仓库实际契约；前端 Web / CLI 替换为错误边界/退出码与状态建模约定>`
-
-- 外部响应契约：`<明确本仓库实际契约：如默认 HTTP 200 + { code, message, data } 信封，或语义化 HTTP 状态码 + RFC 9457 ProblemDetails / { code, message }（2xx 直返资源 DTO）>`。
-- 请求追踪：通过响应头 `<X-Trace-Id | traceparent | 既有网关头>` 返回并绑定 `<MDC / contextvars / AsyncLocalStorage>`，业务 `data` 载荷不混入追踪 ID。
-- 内部错误通道与错误码：服务端收敛到单一 `<BusinessException | BusinessError>` 携带点分层 `ErrorCode`（`<替换为本仓库真实示例码>`），通用码放根包，业务码归各模块私有；前端收敛到单一 `ApiError`。
-- 契约与表模型分离：对外契约模型与数据库实体分文件建模，入参在接入层声明式校验（`<Bean Validation / Pydantic / Zod>`）。
-- 状态与读写分离：核心状态用强类型枚举或值对象封装合法流转判断；写事务边界放 `<用例/服务层目录>` 入口，分页列表走只读事务直接投影视图模型。
-- 体积与参数阈值：单文件 ≤ `350` 行，函数/方法入参 > `4` 个封装不可变参数对象（按仓库实际调整）。
-
-## 4. 横切基础设施入口
+- 外部响应契约：`<默认语义化 HTTP 状态码（2xx 直返资源 DTO，4xx/5xx 返 RFC 9457 ProblemDetails 或 { code, message }）；或显式沿用的既有信封协议>`。
+- 请求追踪：响应头 `<X-Trace-Id | traceparent>` + 日志上下文 `<MDC / contextvars / AsyncLocalStorage>`，业务载荷不混入追踪 ID。
+- 错误与状态建模：服务端收敛到单一 `<BusinessException | BusinessError>` + 点分层 `ErrorCode`（`<替换为真实示例码>`）；前端收敛到单一 `ApiError`；状态流转收进强类型状态枚举或判别联合。
 
 | 横切能力 | 集中入口位置 | 约定说明 |
 | --- | --- | --- |
-| 认证与身份上下文 | `<如 filters/AuthFilter、api/deps.py 或前端 stores/auth-store.ts + routes/_authenticated/route.tsx>` | `<说明如何解析身份并传递操作者，或前端会话维护及 401 / AUTH.UNAUTHENTICATED 登出清理>` |
-| 请求追踪与日志 | `<如 Trace 入口、core/middleware.py 或前端 lib/api-client.ts>` | `<说明追踪响应头与日志上下文绑定或前端提取方式>` |
-| 全局异常拦截 | `<如 exceptions/handler/GlobalExceptionHandler、exceptions/handlers.py、bootstrap.ts app.onError 或前端 lib/query-client.ts + routes/__root.tsx>` | `<说明业务与校验异常如何翻译为外部响应，或前端全局 onError 与 errorComponent 兜底>` |
-| 数据库迁移`<（无 DB 删本行）>` | `<如 alembic/、db/migration/ 或 drizzle/>` | `<Schema 演进唯一入口，运行与集成测试均走迁移建表>` |
+| 认证与追踪 | `<如 web/TraceFilter、middlewares/ 或前端 lib/api-client.ts + stores/auth-store.ts>` | `<追踪头与 Actor 上下文注入，或前端 401 登出清理>` |
+| 全局异常拦截 | `<如 web/GlobalExceptionHandler、handlers/、bootstrap.ts app.onError 或前端 lib/query-client.ts + routes/__root.tsx>` | `<ErrorCode 到 HTTP 状态码/错误体的映射，或前端全局兜底>` |
+| 数据库迁移`<（无 DB 删本行）>` | `<如 db/migration/、alembic/ 或 drizzle/>` | `<Schema 演进唯一入口，运行与集成测试均走迁移建表>` |
 
-## 5. 自动化架构护栏与验证命令
+## 4. 自动化护栏与验证命令
 
-提交前执行以下命令并确保全绿：
+提交前执行以下全量验证命令并确保全绿：
 
 ```bash
-<粘贴对应 guardrails/*.md 中的构建、静态检查、类型、架构护栏、测试与迁移校验命令>
+<粘贴对应 guardrails/*.md 的构建、静态检查、类型、架构护栏、测试与迁移校验命令>
 ```
 
-- 护栏定义位置：`<如 src/test/.../ArchitectureRulesTest.java | oxlint.config.ts + .dependency-cruiser.cjs | pyproject.toml>`
+- 护栏定义位置：`<如 src/test/.../ArchitectureRulesTest.java | pyproject.toml | oxlint.config.ts + .dependency-cruiser.cjs>`
 
-## 6. 显式豁免与 ADR 索引
+## 5. 显式豁免与索引
 
 - 当前豁免项：`<无豁免 | 列明历史兼容或受限环境的豁免模块、原因与清理条件>`
-- 决策与术语：`<按仓库实际保留对应路径，如 docs/adr/、GLOSSARY.md；暂无则删本行>`
+- 决策与术语：`<如 docs/adr/、GLOSSARY.md；暂无则删本行>`
 ````
