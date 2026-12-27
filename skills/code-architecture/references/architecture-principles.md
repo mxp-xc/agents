@@ -4,7 +4,7 @@
 
 新建架构规范统一落盘 `docs/CODING_STANDARDS.md`：
 
-- **存量无规范**：以既有目录与契约风格为基线，仅对空白项补入默认标准。
+- **存量无规范**：以既有目录、主版本、工具链与契约风格为基线，仅对空白项补入默认标准。
 - **未上线早期重整**：先将耦合最重的 1 个核心模块重整为标杆垂直切片，跑通护栏后再分批迁移其余模块。
 - **已上线渐进演进**：保持既有 HTTP/RPC/CLI 契约与表结构兼容，先接入护栏冻结历史豁免项（登记范围与清理条件），再按绞杀者（Strangler）模式每次仅抽离 1 个聚合或 1 条写路径。
 
@@ -30,7 +30,7 @@
 ├── 入口装配            # Application / main / bootstrap（多入口同级放 worker/、cli/，共享 modules 门面）
 ├── modules/            # 业务容器：一级目录即界限上下文，外部仅经公开门面访问
 │   └── <domain>/       # 普通模块扁平内聚；DDD 核心域展开四层；表 Schema/ORM Model 归属本模块
-├── 带框架基础设施      # 严禁反向依赖 modules/：config/、web/（或 middlewares/ + handlers/）、persistence/（或 db/）、gateways/（按需）
+├── 带框架基础设施      # 严禁反向依赖 modules/：config/、logging/（Python/TS 日志与追踪上下文）、web/（或 middlewares/ + handlers/）、persistence/（或 db/）、gateways/（按需）
 └── 无框架公共目录      # 零 Web/ORM/IO 依赖，所有层可依赖：errors/（ErrorCode 与单一业务异常）、types/（Actor/PageResult/共享 VO）、utils/（按需）
 ```
 
@@ -58,25 +58,29 @@
 
 内部错误建模与外部传输协议解耦（HTTP 映射状态码，CLI/Worker 映射退出码或死信策略）：
 
-- **唯一业务错误 + 模块分散错误码（Must，存量成熟体系除外）**：服务端收敛到单一 `BusinessException` / `BusinessError(errorCode, message?, cause?)`（`message` 缺省取 `errorCode.defaultMessage`，不按模块派生子类），携带全大写点分层 `ErrorCode`（`<DOMAIN>.<REASON>` 或 `<DOMAIN>.<ACTION>.<REASON>`，常量键名 `.` 换 `_`）；`ErrorCode` 仅含 `(code, defaultMessage)`，不硬编码 HTTP 状态码；通用码放根包 `errors/`，业务码归模块私有；前端收敛到单一 `ApiError`。`COMMON.SYSTEM.ERROR` 对外固定通用文案，原始堆栈仅记 ERROR 日志。
-- **请求追踪与载荷洁净（Must / Default）**：入口生成或透传追踪 ID 绑定日志上下文（MDC / `contextvars` / `AsyncLocalStorage`）并回写响应头（默认 `X-Trace-Id`，有 `traceparent` / `X-Request-Id` 网关标准时沿用）；业务响应载荷不混入追踪 ID。
-- **语义化 HTTP 状态码（Default）**：2xx 直返资源或分页 DTO；4xx/5xx 由全局异常拦截器将 `ErrorCode` 映射为状态码与 RFC 9457 `ProblemDetails`（或 `{ code, message, details? }`）。沿用既有信封契约时在蓝图显式声明，内部错误通道不变。
+- **唯一业务错误 + 模块分散错误码（Must）**：服务端收敛到单一 `BusinessException` / `BusinessError(errorCode, message?, cause?)`（`message` 缺省取 `errorCode.defaultMessage`，不按模块派生子类），携带全大写点分层 `ErrorCode`（`<DOMAIN>.<REASON>` 或 `<DOMAIN>.<ACTION>.<REASON>`，常量键名 `.` 换 `_`）；`ErrorCode` 仅含 `(code, defaultMessage)`，不硬编码 HTTP 状态码；通用码放根包 `errors/`，业务码归模块私有；前端收敛到单一 `ApiError`。`COMMON.SYSTEM.ERROR` 对外固定通用文案，原始堆栈仅记 ERROR 日志。
+- **请求追踪与载荷洁净（Must / Default）**：入口生成或透传追踪 ID 绑定日志上下文（MDC / `contextvars` / `AsyncLocalStorage`）并回写响应头（默认 `X-Trace-Id`，接入已有 `traceparent` / `X-Request-Id` 网关标准时按网关头名）；业务响应载荷不混入追踪 ID。
+- **分层 HTTP 状态码 + 统一信封（Default）**：所有 HTTP 响应采用同构信封 `{ code, message, data }`，由接入层与全局异常拦截器按错误类型分流（Service 层只返回纯 DTO 或抛业务异常，不组装信封）：
+  - **通用/协议层异常 -> 语义化 `4xx / 5xx`**：`400`/`401`/`403`/`404`/`409`/`500` + `{ code, message, data: null }`，供网关、APM 与前端鉴权守卫原生识别；
+  - **业务请求 -> HTTP `2xx` 统一信封**：成功返回 `200`（或 `201`）+ `{ code: "OK", message: "ok", data: T }`；领域业务异常（如订单状态不允许取消、库存不足等预期内业务拒绝）返回 `200` + `{ code: "<DOMAIN>.<REASON>", message, data: null }`，不触发 4xx 告警噪音。
 
 HTTP 服务端请求与异常链路：
 
 ```text
 HTTP Request -> 追踪入口 (绑定日志上下文 + 写追踪响应头) -> 集中鉴权入口 (注入 Actor，未认证抛 AUTH.UNAUTHENTICATED)
-  -> 接入层路由与声明式入参校验 (失败映射为 400 + COMMON.PARAM.INVALID)
-  -> [正常] 调用应用/服务层 -> 返回语义化 2xx 契约响应（200/201/204 + 资源 DTO）
-  -> [异常] 抛出业务错误或未预期异常 -> 全局异常拦截器按 ErrorCode 映射语义化 4xx/5xx + 统一错误体
+  -> 接入层路由与声明式入参校验 (失败映射为 400 + { code: "COMMON.PARAM.INVALID", message, data: null })
+  -> [正常] 调用应用/服务层 -> 接入层封装 2xx + { code: "OK", message: "ok", data: T }
+  -> [异常] 全局异常拦截器按 ErrorCode 分流：
+       ├── BaseErrorCode / 通用协议异常 -> 语义化 4xx/5xx + { code, message, data: null }
+       └── 领域业务异常 -> HTTP 200 + { code: "<DOMAIN>.<REASON>", message, data: null }
 ```
 
-默认通用错误码集 `BaseErrorCode`（全局异常拦截器按右侧默认 HTTP 状态码映射）：
+默认通用错误码集 `BaseErrorCode`（全局异常拦截器按右侧默认 HTTP 状态码映射；各模块自定义领域业务码默认走 HTTP `200` 信封）：
 - `COMMON.PARAM.INVALID`（`请求参数不合法` -> `400`）：入参格式或声明式校验失败
 - `AUTH.UNAUTHENTICATED`（`未登录或身份凭证无效` -> `401`）：缺失凭证或 Token 失效
 - `AUTH.FORBIDDEN`（`无权限执行该操作` -> `403`）：角色不匹配或非资源归属人越权
 - `COMMON.RESOURCE.NOT_FOUND`（`请求的资源不存在` -> `404`）：通用路径或资源不存在
-- `COMMON.CONFLICT`（`资源状态冲突` -> `409`）：并发版本冲突、幂等重复或非法状态流转
+- `COMMON.CONFLICT`（`资源状态冲突` -> `409`）：并发版本冲突或幂等重复
 - `COMMON.SYSTEM.ERROR`（`系统繁忙，请稍后重试` -> `500`）：未预期异常兜底，不回传原始异常或堆栈
 
 ## 五、业务规则归属与反过度设计

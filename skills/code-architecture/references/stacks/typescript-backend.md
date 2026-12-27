@@ -1,14 +1,15 @@
 # TypeScript / Node 后端与 Monorepo 架构落地方案
 
-默认面向最新稳定版；存量项目沿用既有框架、包管理器与工具链，仅补齐边界与护栏。**TS 全栈项目默认走 Next.js**（见 [stacks/typescript-frontend.md](typescript-frontend.md)），本方案用于**完全前后端分离的独立后端服务、Worker 或多应用 Monorepo API**。DDD 细则见 [ddd-guide.md](../ddd-guide.md)，护栏配置见 [guardrails/typescript-backend.md](../guardrails/typescript-backend.md)。
+**TS 全栈项目默认走 Next.js**（见 [stacks/typescript-frontend.md](typescript-frontend.md)），本方案用于**完全前后端分离的独立后端服务、Worker 或多应用 Monorepo API**。DDD 细则见 [ddd-guide.md](../ddd-guide.md)，护栏配置见 [guardrails/typescript-backend.md](../guardrails/typescript-backend.md)。
 
 ## 一、默认选型与 Workspace Monorepo
 
 | 关注点 | 默认选型（Default） | 备选与适配 |
 | --- | --- | --- |
 | Web 框架 | `Hono`（Node.js 配 `@hono/node-server`） | TS 全栈走 Next.js；纯 Node 高吞吐或重插件生命周期可选 `Fastify` |
-| 校验与契约 | `Zod` + `hono-openapi`（按需） | 已有 `@hono/zod-openapi` 可沿用；多端 TS 共享 `packages/contracts` 或 Hono RPC |
+| 校验与契约 | `Zod` + `hono-openapi`（按需） | 多端 TS 共享 `packages/contracts` 或 Hono RPC |
 | ORM 与迁移 | `Drizzle ORM` + `drizzle-kit` | 偏好 `.prisma` DSL 或依赖 shadow DB 本地漂移检测时可选 `Prisma` |
+| 日志与追踪 | `pino` + `AsyncLocalStorage`（收口在 `src/logging/`） | 独立于 `config/`，自动注入请求 `trace_id` |
 | 运行与构建 | Node 原生 TS 运行；需产物或发包时用 `tsdown` | 纯内部服务直接运行 `.ts` 源码，免额外构建步 |
 | 包管理与测试 | `bun` + `Vitest` | `[Must]` 业务代码保持 Node.js 兼容，除启动入口外禁用 `Bun.*` 与 `bun:test` |
 
@@ -45,13 +46,14 @@ src/
 │   │   └── table.ts             # 本域独占 Drizzle 表 Schema（跨模块外键只存标量 ID）
 │   └── inventory/
 │       └── ...
-├── config/                      # 带框架设施：环境变量校验、OpenAPI、日志、DB 连接配置（禁反向依赖 modules/）
-├── middlewares/                 # 带框架设施：追踪中间件（X-Trace-Id + AsyncLocalStorage）、集中鉴权
-├── handlers/                    # 带框架设施：全局错误与 404 处理实现（按 ErrorCode 映射语义化 4xx/5xx，由 bootstrap.ts 挂载）
+├── config/                      # 带框架设施：环境变量校验、OpenAPI、DB 连接配置（禁反向依赖 modules/）
+├── logging/                     # 带框架设施：结构化日志（pino）与 AsyncLocalStorage 追踪上下文
+├── middlewares/                 # 带框架设施：HTTP 追踪头绑定（写 X-Trace-Id）、集中鉴权
+├── handlers/                    # 带框架设施：全局错误与 404 处理（通用码映 4xx/5xx，领域业务码返 200 信封，由 bootstrap.ts 挂载）
 ├── persistence/                 # 带框架设施：公共事务包装（UnitOfWork）与 DB 实例
 ├── gateways/                    # 带框架设施（按需）：LLM / 外部不稳定服务防腐网关（输入输出经 Zod 收敛）
 ├── errors/                      # 无框架公共：ErrorCode 接口、BaseErrorCode、唯一默认 BusinessError
-├── types/                       # 无框架公共（按需）：Actor、PageResult、跨 ≥2 模块共享类型
+├── types/                       # 无框架公共（按需）：ApiResponse<T>（ok/fail helper）、Actor、PageResult、跨 ≥2 模块共享类型
 └── utils/                       # 无框架公共（按需）：跨 ≥2 模块纯无状态工具
 ```
 

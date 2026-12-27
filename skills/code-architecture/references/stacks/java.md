@@ -1,6 +1,6 @@
 # Java + Spring Boot 架构落地方案
 
-默认面向最新 LTS JDK + Spring Boot 4 稳定版；存量项目（如 Spring Boot 3 或既有 ORM）沿用原主版本与持久层框架，仅补齐边界与护栏。DDD 细则见 [ddd-guide.md](../ddd-guide.md)，护栏配置见 [guardrails/java.md](../guardrails/java.md)。
+面向最新 LTS JDK + Spring Boot 4 稳定版。DDD 细则见 [ddd-guide.md](../ddd-guide.md)，护栏配置见 [guardrails/java.md](../guardrails/java.md)。
 
 ## 一、包骨架：普通模块 vs DDD 核心域
 
@@ -33,7 +33,7 @@ com.example.app/
 │       │   └── OrderRepository.java              # 仅面向聚合根的 Output Port 接口
 │       └── infrastructure/                       # 基础设施适配：persistence/（仓储实现、Jimmer @Entity PO 与映射）、gateway/
 ├── config/                                       # 带框架设施：Clock、Web、OpenAPI、持久层配置（禁反向依赖 modules/）
-├── web/                                          # 带框架设施：TraceFilter、鉴权、GlobalExceptionHandler（若用信封 ApiResponse 放此）
+├── web/                                          # 带框架设施：TraceFilter、鉴权、GlobalExceptionHandler、ApiResponse 信封
 ├── persistence/                                  # 带框架设施（按需）：Jimmer 全局 Filter、逻辑删基类、CDC Binlog；选 jOOQ 时生成至 persistence.jooq
 ├── gateways/                                     # 带框架设施（按需）：LLM / 外部不稳定服务防腐网关（Schema 校验收敛）
 ├── errors/                                       # 无框架公共：ErrorCode、BaseErrorCode、BusinessException
@@ -45,13 +45,13 @@ com.example.app/
 
 | 关注点 | 默认起点（Default）与硬约束（Must） | 关键陷阱与适配 |
 | --- | --- | --- |
-| 构建与依赖管理 | `[Default]` `Gradle`（Kotlin DSL `build.gradle.kts` + `gradle/libs.versions.toml`） | 固定使用 Kotlin DSL 与 Version Catalog，禁用 Groovy 混写；存量项目沿用 Maven |
+| 构建与依赖管理 | `[Default]` `Gradle`（Kotlin DSL `build.gradle.kts` + `gradle/libs.versions.toml`） | 固定使用 Kotlin DSL 与 Version Catalog，禁用 Groovy 混写 |
 | Web、并发与 HTTP 客户端 | `[Default]` `spring-boot-starter-webmvc` + `RestClient` + 虚拟线程（`spring.threads.virtual.enabled=true`） | Boot 4 Web MVC starter 为 `spring-boot-starter-webmvc`；禁用已弃用的 `RestTemplate`；JDK 21 下避免在 `synchronized` 块内执行阻塞 I/O（JDK 24+ 已消除 pinning） |
 | 持久层与迁移 | `[Default]` `Flyway`（`src/main/resources/db/migration/V1__*.sql`）+ 单项目二选一 `Jimmer`（默认）或 `jOOQ`<br>`[Must]` DDL 为唯一 Schema 真理源；全部读写走所选强类型持久层 DSL 并收口在 `Repository`/持久层；禁止 `JdbcClient`/`JdbcTemplate`（ArchUnit 机检）与手写原生 SQL 字符串（评审守住，方言函数优先用类型安全 DSL） | **Boot 4 Flyway 静默跳过**：仅放 `flyway-core` 不会自动触发迁移，须显式引入 `spring-boot-starter-flyway` 与方言包（如 `flyway-database-postgresql`） |
 | 声明式校验 | `[Must]` Jakarta Bean Validation（`spring-boot-starter-validation`） | 接入层入口加 `@Valid`/`@Validated`，失败由 `GlobalExceptionHandler` 映射为 `400` + `COMMON.PARAM.INVALID` |
-| 追踪与集中鉴权 | `[Default]` `Spring Security`（`spring-boot-starter-security`，`@AuthenticationPrincipal`）+ `Micrometer Tracing` / `TraceFilter`<br>`[Must]` 单一前置入口完成追踪绑定与身份解析 | 配置统一 `AuthenticationEntryPoint` 与 `AccessDeniedHandler` 输出 `401`（`AUTH.UNAUTHENTICATED`）/ `403`（`AUTH.FORBIDDEN`）标准错误体 |
+| 追踪与集中鉴权 | `[Default]` `Spring Security`（`spring-boot-starter-security`，`@AuthenticationPrincipal`）+ `Micrometer Tracing` / `TraceFilter`<br>`[Must]` 单一前置入口完成追踪绑定与身份解析 | 配置统一 `AuthenticationEntryPoint` 与 `AccessDeniedHandler` 输出 `401`（`AUTH.UNAUTHENTICATED`）/ `403`（`AUTH.FORBIDDEN`）同构 `ApiResponse` 错误体 |
 | 缓存（按需） | `[Default]` 本地 `Caffeine` + 分布式 `Redis`（`spring-boot-starter-data-redis`，按需单级或两级组合） | 缓存键带业务模块前缀与版本号并显式设 TTL；Jimmer 实体缓存仅在接入 CDC `BINLOG_ONLY` 时启用 |
-| 响应与错误实现 | `[Must]` Java `record` 建模 DTO；`ErrorCode` 仅含 `code()` 与 `defaultMessage()` | 单端点请求 DTO 静态嵌套在 Controller 内，Service 返回不可变 View `record` 解耦 `@Entity` 与 Controller；注入 `Clock` 获取时间便于纯内存单测 |
+| 响应与错误实现 | `[Must]` Java `record` 建模 DTO；`ErrorCode` 仅含 `code()` 与 `defaultMessage()` | 单端点请求 DTO 静态嵌套在 Controller 内；Service 返回纯 View `record` 解耦 `@Entity`，由 Controller 与 `GlobalExceptionHandler` 统一封装 `web/ApiResponse<T>`；注入 `Clock` 获取时间便于纯内存单测 |
 
 ## 三、Jimmer / jOOQ 选型与核心约束
 
@@ -61,7 +61,7 @@ com.example.app/
 - **Jimmer 约定**：
   - 禁用 `.dto` 语言（不建 `src/main/dto/`）；`@Entity` 接口因 `jimmer-apt` 约束须声明为 `public` 并显式写 `@Table(name = "...")`，置于本模块 `internal/`（或 DDD `infrastructure/persistence/`），关联注解仅在单模块聚合内声明（跨模块存标量 ID）。
   - 业务代码始终用本模块生成的 `*Table.$` / `*Fetcher.$`，禁用 `jimmer-apt` 在父包 `modules` 生成的聚合入口类（`Tables`/`Fetchers`/`Immutables`）。
-  - 读用 `Fetcher`/Tuple 映射为领域模型或 `record`（加载 `@IdView` 外键列用 `allTableFields()`，`allScalarFields()` 不含外键），过滤用 `*If`，写用 `*Draft.$.produce` + `sqlClient.save`；局部更新设 `SaveMode.UPDATE_ONLY`（子集合增量用 `AssociatedSaveMode.MERGE`/`APPEND`），`@OnDissociate(DissociateAction.DELETE)` 仅限聚合内部子实体。
+  - 读用 `Fetcher`/Tuple 映射为领域模型或 `record`（加载 `@IdView` 外键列用 `allTableFields()`，`allScalarFields()` 不含外键），过滤用 `*If`；写用 `new *Draft.Builder()...build()`（含可空字段时与 NullAway 兼容；无空字段也可用 `*Draft.$.produce`）+ `sqlClient.save`；局部更新用 `sqlClient.saveCommand(entity).setMode(SaveMode.UPDATE_ONLY).execute()`（子集合增量用 `AssociatedSaveMode.MERGE`/`APPEND`），`@OnDissociate(DissociateAction.DELETE)` 仅限聚合内部子实体。
   - `@LogicalDeleted` 同时拦截 `createDelete` 与 `createUpdate`：物理删配 `.setMode(DeleteMode.PHYSICAL)`，恢复软删设 `LogicalDeletedBehavior.IGNORED`。
   - 高阶查询与锁控制（`asCteBaseTable`、`unionAllRecursively`、`forEach` 流式、`LockWait.SKIP_LOCKED`/`NO_WAIT`）优先调原生 DSL；Boot 4 下排除传递混入的 Jackson 2 `databind`，确保 Jimmer 走 Jackson 3。
 - **jOOQ 约定**：

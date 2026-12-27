@@ -7,7 +7,7 @@ bun add -D oxlint tsrs oxfmt typescript dependency-cruiser
 ```
 
 关键约束：
-- 安装 `tsrs` 后 Oxlint 自动将其作为类型感知后端（备选 `oxlint-tsgolint`）；`options.typeAware` 仅能写在根配置；全量类型检查交由第三节独立 `typecheck` 执行，避免 `typeCheck: true` 跳过 `ignorePatterns`。
+- 安装 `tsrs` 后 Oxlint 自动将其作为类型感知后端；`options.typeAware` 仅能写在根配置；全量类型检查交由第三节独立 `typecheck` 执行，避免 `typeCheck: true` 跳过 `ignorePatterns`。
 - `plugins` 会覆盖默认插件集，须显式保留 `"oxc"`；`oxlint.config.ts` 需要 Node.js 解析，纯 Bun 且无 Node 环境改用 `.oxlintrc.json`。
 
 ```ts
@@ -75,7 +75,7 @@ bunx depcruise --init oneshot
 
 **防假绿陷阱与存量基线（必查）**：
 1. **保留 `typescript` 且先于 `depcruise --init` 安装**：`dependency-cruiser` 依赖 `typescript` 编译器 API（版本满足 `>=2 <7 || >=7.1 <8`）；未安装时会扫描 `0 modules` 静默退出 0，若 `--init oneshot` 早于安装或 `.tsx` 创建执行，会生成 `extensions: []` 或缺失 `.tsx` 导致别名解析失效（删掉配置重跑 init，确认 `enhancedResolveOptions.extensions` 含 `.ts` 与 `.tsx`）。
-2. **Solution-style `tsconfig.json`**：Vite 根 `tsconfig.json` 通常只含 `references` 不含 `paths`，必须将 `.dependency-cruiser.cjs` 的 `options.tsConfig.fileName` 指向含 `paths` 的 `tsconfig.app.json`（或主 tsconfig），否则 `@/` 路径解析失败导致规则静默假绿。
+2. **Solution-style `tsconfig.json` 与 `vite-env.d.ts`**：Vite 根 `tsconfig.json` 通常只含 `references` 不含 `paths`，必须将 `.dependency-cruiser.cjs` 的 `options.tsConfig.fileName` 指向含 `paths` 的 `tsconfig.app.json`（或主 tsconfig），否则 `@/` 路径解析失败导致规则静默假绿；若默认 `not-to-dev-dep` 误报 `src/vite-env.d.ts` 引用 `vite/client`，在 `not-to-dev-dep.from.pathNot` 豁免 `"[.]d[.]ts$"`（或改在 `tsconfig.app.json` 配 `"types": ["vite/client"]`）。
 3. **外部包路径正则**：统一用 `(^|/)node_modules/` 而非 `^node_modules/`，兼容 `bun` isolated linker 与 `pnpm` 解析后的真实软链路径。
 4. **Monorepo 与存量基线冻结**：Monorepo 在各子包目录分别配置并执行（跨 Workspace 契约由 `packages/contracts` 的 `exports` 守住）。既有项目或未上线分批重整时，运行 `bunx depcruise-baseline src --config .dependency-cruiser.cjs` 生成 `.dependency-cruiser-known-violations.json` 并在校验脚本加 `--ignore-known`。
 
@@ -162,7 +162,7 @@ const forbidden = [
 
 ## 三、验证脚本与 `red-green` 探针
 
-`package.json` 的 `scripts`（`lint:arch` 必带 `--output-type err-long` 打印 `comment`；Vite solution-style 根 `tsconfig.json` 不含文件，直接 `--noEmit` 会空跑退出 0，须指定 `-p tsconfig.app.json` 或 `-b`；Next.js 单 `tsconfig.json` 用 `tsrs --noEmit`；未装 `tsrs` 换 `tsc`）：
+`package.json` 的 `scripts`（`lint:arch` 必带 `--output-type err-long` 打印 `comment`；Vite solution-style 根 `tsconfig.json` 不含文件，直接 `--noEmit` 会空跑退出 0，须指定 `-p tsconfig.app.json` 或 `-b`；Next.js 单 `tsconfig.json` 用 `tsrs --noEmit`）：
 
 ```json
 {

@@ -7,7 +7,7 @@ bun add -D oxlint tsrs oxfmt typescript dependency-cruiser
 ```
 
 关键约束：
-- 安装 `tsrs` 后 Oxlint 自动将其作为类型感知后端（备选 `oxlint-tsgolint`）；`options.typeAware` 仅能写在根配置；全量类型检查交由第三节独立 `typecheck` 执行，避免 `typeCheck: true` 跳过 `ignorePatterns`。
+- 安装 `tsrs` 后 Oxlint 自动将其作为类型感知后端；`options.typeAware` 仅能写在根配置；全量类型检查交由第三节独立 `typecheck` 执行，避免 `typeCheck: true` 跳过 `ignorePatterns`。
 - `plugins` 会覆盖默认插件集，须显式保留 `"oxc"`；后端不含 `"react"` 插件与 `sortTailwindcss`（保留不存在样式表的 `sortTailwindcss` 会导致 `oxfmt` 报错）。
 - `oxlint.config.ts` 需要 Node.js 解析配置，纯 Bun 且无 Node 环境改用 `.oxlintrc.json`（二选一）。
 
@@ -53,7 +53,7 @@ bunx depcruise --init oneshot
 // 合并到 .dependency-cruiser.cjs 的 forbidden 数组（每条含修复提示 comment，配合 --output-type err-long 输出）
 const WEB_PKGS = "(^|/)node_modules/(express|hono|@hono|fastify|@nestjs)(/|$)";
 const ORM_PKGS = "(^|/)node_modules/(drizzle-orm|@prisma/client|typeorm)(/|$)";
-const ROOT_INFRA = "^src/(config|middlewares|handlers|persistence|gateways)(\\.ts$|/)";
+const ROOT_INFRA = "^src/(config|logging|middlewares|handlers|persistence|gateways)(\\.ts$|/)";
 
 const forbidden = [
   {
@@ -132,7 +132,7 @@ const forbidden = [
 
 ## 三、验证脚本、迁移漂移与 `red-green` 探针
 
-`package.json` 的 `scripts`（`lint:arch` 必带 `--output-type err-long` 打印 `comment`；使用 project references 时 `typecheck` 改 `-b`，未装 `tsrs` 换 `tsc`；`vitest run` 防 TTY 进入 watch）：
+`package.json` 的 `scripts`（`lint:arch` 必带 `--output-type err-long` 打印 `comment`；使用 project references 时 `typecheck` 改 `-b`；`vitest run` 防 TTY 进入 watch）：
 
 ```json
 {

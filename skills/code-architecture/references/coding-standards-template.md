@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | `<orders>` | `<modules/orders 或 features/orders>` | 门面：`<OrderFacade / index.ts / interface.py>`；主表：`<orders, order_items>` |
 | `<inventory>` | `<modules/inventory>` | 门面：`<InventoryFacade / index.ts / interface.py>`；主表：`<stock_items>` |
-| 带框架基础设施 | `<如 config, web（或 middlewares + handlers）, persistence（或 db）, gateways；前端 components, hooks, lib, stores>` | 装配、追踪/鉴权、全局异常拦截、公共持久、外部防腐或前端共享 UI/请求基建 |
+| 带框架基础设施 | `<如 config, logging, web（或 middlewares + handlers）, persistence（或 db）, gateways；前端 components, hooks, lib, stores>` | 装配、日志与追踪上下文、鉴权/全局异常拦截、公共持久、外部防腐或前端共享 UI/请求基建 |
 | 无框架公共目录 | `<如 errors, types, utils 或前端 types, lib/utils>` | 零外部框架错误契约、共享值对象/Actor、纯无状态工具 |
 
 ## 2. 边界红线与模块依赖
@@ -33,7 +33,7 @@
 
 ## 3. 响应协议、错误边界与关键入口
 
-- 外部响应契约：`<默认语义化 HTTP 状态码（2xx 直返资源 DTO，4xx/5xx 返 RFC 9457 ProblemDetails 或 { code, message }）；或显式沿用的既有信封协议>`。
+- 外部响应契约：`<默认同构信封 { code, message, data }：通用/协议异常走语义化 4xx/5xx，业务成功与领域业务异常走 2xx（成功码 "OK"）；或显式沿用的既有契约>`。
 - 请求追踪：响应头 `<X-Trace-Id | traceparent>` + 日志上下文 `<MDC / contextvars / AsyncLocalStorage>`，业务载荷不混入追踪 ID。
 - 错误与状态建模：服务端收敛到单一 `<BusinessException | BusinessError>` + 点分层 `ErrorCode`（`<替换为真实示例码>`）；前端收敛到单一 `ApiError`；状态流转收进强类型状态枚举或判别联合。
 

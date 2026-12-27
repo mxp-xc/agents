@@ -1,13 +1,13 @@
 # TypeScript 前端与全栈 Web 架构落地方案
 
-默认面向最新稳定版；存量项目沿用既有框架、包管理器与工具链，仅补齐边界与护栏。纯前端默认 Vite + React + TanStack Router，**TS 全栈默认 Next.js App Router**；Monorepo 中直接从 `packages/contracts` 复用后端 Zod Schema 与类型。护栏配置见 [guardrails/typescript-frontend.md](../guardrails/typescript-frontend.md)。
+纯前端默认 Vite + React + TanStack Router，**TS 全栈默认 Next.js App Router**；Monorepo 中直接从 `packages/contracts` 复用后端 Zod Schema 与类型。护栏配置见 [guardrails/typescript-frontend.md](../guardrails/typescript-frontend.md)。
 
 ## 一、默认选型与全栈元框架适配
 
 | 关注点 | 默认选型（Default） | 备选与适配 |
 | --- | --- | --- |
-| 构建与 UI | `Vite`（Rolldown + Oxc 内核）+ `React` + `TypeScript` + `Tailwind CSS` + `shadcn/ui` | 开启原生 `resolve.tsconfigPaths: true`；`tsconfig` 中删除 `baseUrl`（`tsrs` 已移除 `baseUrl` 会报 TS5102），`paths` 写 `{"@/*": ["./src/*"]}`；保留 `components.json` 别名 `@/components/ui`、`@/lib/utils`、`@/hooks`，Registry Blocks 落入 `components/` 后按职责归位 |
-| 路由 | `TanStack Router`（`src/routes/`） | 其他路由沿用既有目录（如 `pages/`、`app/routes/`） |
+| 构建与 UI | `Vite`（Rolldown + Oxc 内核）+ `React` + `TypeScript` + `Tailwind CSS` + `shadcn/ui` | 开启原生 `resolve.tsconfigPaths: true`（引用 `@/*` 的 `tests/` 须纳入 `tsconfig.app.json` `include`）；`tsconfig` 中删除 `baseUrl`（`tsrs` 已移除 `baseUrl` 会报 TS5102），`paths` 写 `{"@/*": ["./src/*"]}`；保留 `components.json` 别名 `@/components/ui`、`@/lib/utils`、`@/hooks`，Registry Blocks 落入 `components/` 后按职责归位 |
+| 路由 | `TanStack Router`（`src/routes/`） | Next.js App Router 用 `src/app/`，TanStack Start 用 `src/routes/` |
 | 服务端状态与校验 | `TanStack Query` + `Zod` + `React Hook Form` | 复杂嵌套表单可选 `TanStack Form`；OpenAPI 生成代码放 `src/api/generated/`（只读），mutator 指向 `src/lib/api-client.ts` |
 | 客户端状态与测试 | `Zustand`（按需）+ `bun` + `Vitest` | Zustand 仅存主题、侧边栏、Auth 会话等客户端状态；集成测试配真实后端或 `MSW` |
 
@@ -46,18 +46,18 @@ src/
 ## 三、数据流、错误边界与关键约束
 
 ```text
-路由与数据流（默认语义化 HTTP 状态码；对接既有信封后端按契约解包）：
+路由与数据流（默认同构信封 { code, message, data }：通用异常 4xx/5xx，业务成功与领域异常 2xx）：
   routes/_authenticated/orders.tsx（仅从 features/orders/index.ts 导入）
     └── <OrdersPage> (features/orders/components/)
           ├── useOrdersQuery() (features/orders/api/) -> apiClient.get() (lib/api-client.ts)
-          │     ├── 附鉴权头、读响应头追踪 ID（默认 X-Trace-Id）；2xx 返回响应体，4xx/5xx 解析抛 ApiError{code, message, status, traceId?}（网络/非 JSON 映为 NETWORK.ERROR / COMMON.SYSTEM.ERROR）
+          │     ├── 附鉴权头、读响应头追踪 ID（默认 X-Trace-Id）；res.ok 且 body.code === "OK" 解包返回 body.data，否则（4xx/5xx 或 2xx 领域业务码）抛 ApiError{code, message, status, traceId?}（网络/非 JSON 映为 NETWORK.ERROR / COMMON.SYSTEM.ERROR）
           │     └── Zod 校验业务数据 (features/orders/model.ts)
           └── 共享展示组件 (components/ -> components/ui/)
 
 错误边界与登录防环（Must）：
   登录请求放 features/auth/api/ -> 成功写入 stores/auth-store.ts（单向：features/auth/api -> lib/api-client & stores）
   ApiError (types/api-error.ts，零框架)
-    ├── 未登录态   ──▶ HTTP 401（信封后端兼容 body.code === "AUTH.UNAUTHENTICATED"）
+    ├── 未登录态   ──▶ HTTP 401（兼容 body.code === "AUTH.UNAUTHENTICATED"）
     │                   └── api-client 调 auth-store.logout() -> 清凭证 + queryClient.clear()
     │                       └── _authenticated/route.tsx 的 beforeLoad 重定向（防 lib -> router -> routes 环）
     ├── 业务/网络错 ──▶ query-client.ts 全局 onError 弹 Toaster（单处静默经 meta 覆盖）

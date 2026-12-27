@@ -5,7 +5,7 @@
 ## 一、安装与 `pyproject.toml` 配置
 
 ```bash
-uv add --group dev tach pytest ruff ty   # 类型检查器备选 pyrefly
+uv add --group dev tach pytest ruff ty
 ```
 
 ### 1. `[tool.tach]` 模块边界与接口隔离
@@ -20,31 +20,34 @@ forbid_circular_dependencies = true
 # 启动装配与多入口：仅挂载 router 或调用 modules/*/interface（按需增删 worker / cli）
 [[tool.tach.modules]]
 path = "app.main"
-depends_on = ["app.modules.orders", "app.modules.inventory", "app.config", "app.middlewares", "app.handlers", "app.db"]
+depends_on = ["app.modules.orders", "app.modules.inventory", "app.config", "app.logging", "app.middlewares", "app.handlers", "app.db"]
 
 [[tool.tach.modules]]
 path = "app.worker"
-depends_on = ["app.modules.orders", "app.modules.inventory", "app.config", "app.db"]
+depends_on = ["app.modules.orders", "app.modules.inventory", "app.config", "app.logging", "app.db"]
 
 # 业务模块：跨模块仅可导入对方 interface（自动阻断跨模块直引 models / repository / router）
 [[tool.tach.modules]]
 path = "app.modules.orders"
-depends_on = ["app.modules.inventory", "app.db", "app.middlewares", "app.config"]
+depends_on = ["app.modules.inventory", "app.db", "app.logging", "app.middlewares", "app.config"]
 
 [[tool.tach.modules]]
 path = "app.modules.inventory"
-depends_on = ["app.db", "app.middlewares", "app.config"]
+depends_on = ["app.db", "app.logging", "app.middlewares", "app.config"]
 
 # 根包带框架基础设施：严禁反向依赖 app.modules.*（按实际存在目录裁剪）
 [[tool.tach.modules]]
 path = "app.config"
 depends_on = []
 [[tool.tach.modules]]
-path = "app.middlewares"
+path = "app.logging"
 depends_on = ["app.config"]
 [[tool.tach.modules]]
+path = "app.middlewares"
+depends_on = ["app.logging", "app.config"]
+[[tool.tach.modules]]
 path = "app.handlers"
-depends_on = ["app.middlewares", "app.config"]
+depends_on = ["app.logging", "app.config"]
 [[tool.tach.modules]]
 path = "app.db"
 depends_on = ["app.config"]
@@ -127,7 +130,10 @@ def test_python_layer_and_framework_boundaries() -> None:
                 bad = {
                     m for m in imports
                     if m in ORM_PKGS
-                    or (m.startswith(prefix) and any(s in m.split(".") for s in ("repository", "models", "infrastructure")))
+                    or (
+                        m.startswith(prefix)
+                        and any(s in m.split(".") for s in ("repository", "models", "infrastructure"))
+                    )
                 }
                 assert not bad, f"{py_file} 禁止绕过 service/application 直调持久层 {bad}。"
 ```
@@ -137,24 +143,22 @@ def test_python_layer_and_framework_boundaries() -> None:
 ```toml
 # 含关系型 DB 时：挂接 alembic revision 自动格式化钩子
 [[tool.alembic.post_write_hooks]]
-name = "ruff_check"
-type = "module"
-module = "ruff"
-options = "check --fix REVISION_SCRIPT_FILENAME"
-
-[[tool.alembic.post_write_hooks]]
 name = "ruff_format"
 type = "module"
 module = "ruff"
 options = "format REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_check"
+type = "module"
+module = "ruff"
+options = "check --fix REVISION_SCRIPT_FILENAME"
 ```
 
 - 不启用 Ruff `PLR0913`（避免误伤 FastAPI `Depends` 注入参数）。
 - **存量基线冻结**：既有项目或未上线分批重整时，用 `uv run tach sync` 收敛初始依赖图并在 `docs/CODING_STANDARDS.md` 记录待清理豁免（Ruff 用 `per-file-ignores` 豁免历史文件）。
 
 ## 二、验证命令与 `red-green` 探针
-
-选用 `pyrefly` 时将 `ty check` 换为 `pyrefly check`：
 
 ```bash
 uv run tach check && uv run ruff check && uv run ruff format --check && uv run ty check && uv run pytest

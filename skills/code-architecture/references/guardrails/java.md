@@ -33,7 +33,7 @@ public class ModulesDetectionStrategy implements ApplicationModuleDetectionStrat
 
 ### 2. 核心架构规则（`src/test/java/<basePackage>/ArchitectureRulesTest.java`）
 
-每条规则附带 `.because(...)` 修复提示（按实际根包裁剪；存量沿用既有 ORM/JDBC 时，按需冻结或移除 `noLowLevelJdbcSqlClients`）：
+每条规则附带 `.because(...)` 修复提示（按实际根包裁剪）：
 
 ```java
 package com.example.app;
@@ -164,23 +164,23 @@ class ArchitectureRulesTest {
 
 **分层扩展与存量基线**：
 - **DDD 核心域附加规则**：展开四层的模块追加两条带 `.because(...)` 的 ArchUnit 规则（ArchUnit 不支持 `{a,b}` 花括号展开，直接复用 `ROOT_INFRA` 数组）：① `..domain..` 禁止依赖 `ROOT_INFRA` 与 `"..interfaces.."`, `"..application.."`, `"..infrastructure.."`, `"org.springframework.."`, `"jakarta.servlet.."`, `"java.sql.."`, `"org.babyfish.jimmer.."`, `"org.jooq.."`；② `..application..` 禁止依赖 `"..interfaces.."`, `"..infrastructure.."`, `"org.babyfish.jimmer.."`, `"org.jooq.."`。
-- **存量冻结**：ArchUnit 默认 `allowEmptyShould = false`（规则 4 的 `resideInAnyPackage` 为逻辑或，只要 `errors` 非空即生效）；存量项目历史违规用 `FreezingArchRule.freeze(rule)` + `src/test/resources/archunit.properties`（`freeze.store.default.allowStoreCreation=true`）冻结并随改造收缩。
+- **存量基线冻结**：ArchUnit 默认 `allowEmptyShould = false`（规则 4 的 `resideInAnyPackage` 为逻辑或，只要 `errors` 非空即生效）；存量项目历史违规（含既有 JDBC/ORM）用 `FreezingArchRule.freeze(rule)` + `src/test/resources/archunit.properties`（`freeze.store.default.allowStoreCreation=true`）冻结并随改造收缩，渐进引入 NullAway 时改用 `OnlyNullMarked=true`（逐包落 `package-info.java`，与 `AnnotatedPackages` 互斥）。
 
 ## 二、格式化、软预警、空安全与迁移校验护栏
 
-默认基于 **Gradle（Kotlin DSL + `gradle/libs.versions.toml`）** 配置（存量 Maven 项目在 `verify` 阶段执行对应插件：配 `<annotationProcessorPaths>` 时须并列 `jimmer-apt`，Checkstyle 须限定 `${project.build.sourceDirectory}`，Error Prone 在 `-Xplugin:ErrorProne` 参数内追加 `-XepExcludedPaths:<正则>`）：
+基于 **Gradle（Kotlin DSL + `gradle/libs.versions.toml`）** 配置：
 
-- **Spotless**：配 Google Java Format 或 Palantir Java Format，在 `check`（`spotlessCheck`）执行，设 `target("src/*/java/**/*.java")` 排除生成代码。
+- **Spotless**：配 Google Java Format（JDK 25 须用 `2.0.0+`）或 Palantir Java Format，在 `check`（`spotlessCheck`）执行，设 `target("src/*/java/**/*.java")` 排除生成代码。
 - **Checkstyle**：配 `FileLength (max = 350, severity = warning)` 与 `ParameterNumber (max = 4, tokens = METHOD_DEF, severity = warning)`（预警不阻断构建，放行 Spring 构造器注入），排除生成源码包路径。
-- **JSpecify + NullAway（Boot 4 新项目推荐）**：通过 `net.ltgt.errorprone` 插件启用 NullAway（`JSpecifyMode=true`；JDK 21 上 `javac` 需加 `-XDaddTypeAnnotationsToSymbol=true`，JDK 22+ 免配），与 `annotationProcessor(libs.jimmer.apt)` 共存：
-  - **新项目默认** `AnnotatedPackages=<basePackage>`（覆盖全部子包，免逐包维护 `package-info.java`）；**存量渐进迁移**选 `OnlyNullMarked=true`（`@NullMarked` 不跨子包继承，须按子包落 `package-info.java`；二者严禁同配）。使用 jOOQ 时均须加 `AcknowledgeRestrictiveAnnotations=true`。
-  - 排除生成源码在 `options.errorprone.excludedPaths` 配正则 `.*/(generated-sources|generated/sources|generated-src)/.*`。
+- **JSpecify + NullAway**：通过 `net.ltgt.errorprone` 插件启用 NullAway（`JSpecifyMode=true`；JDK 21 上 `javac` 加 `-XDaddTypeAnnotationsToSymbol=true`，JDK 22+ 免配），与 `annotationProcessor(libs.jimmer.apt)` 共存：
+  - 配置 `AnnotatedPackages=<basePackage>` 覆盖全部子包；使用 jOOQ 时同时加 `AcknowledgeRestrictiveAnnotations=true`。
+  - 排除生成源码在 `options.errorprone.excludedPaths` 配正则 `.*/(generated-sources|generated/sources|generated-src)/.*`；关闭测试编译期 Error Prone 写 `options.errorprone.enabled.set(false)`（勿写 `isEnabled = false`，否则绑定 `Task.isEnabled` 静默跳过 `compileTestJava`）。
 - **数据库迁移一致性校验（含关系型 DB 必选）**：集成测试对真实目标库/Testcontainers 跑通 Flyway 迁移；Jimmer 在测试 profile 设 `jimmer.database-validation-mode=ERROR` 校验 `@Entity` 与库表一致；jOOQ 由 `DDLDatabase` 输出至构建生成目录（`build/generated-src/jooq`，不入库），编译期对齐表结构并由集成测试兜底校验被 `-- [jooq ignore start]` … `-- [jooq ignore stop]` 跳过的方言 DDL。
 
 ## 三、验证命令与 `red-green` 探针
 
 ```bash
-./gradlew check     # 含 jimmer-apt / jOOQ codegen、单测、Modulith/ArchUnit、Spotless、Checkstyle（存量 Maven 用 ./mvnw verify）
+./gradlew check     # 含 jimmer-apt / jOOQ codegen、单测、Modulith/ArchUnit、Spotless、Checkstyle
 ```
 
-**`red-green` 探针**：在任一 `@RestController` 添加带持久层类型入参的临时方法（Jimmer 用 `public void archProbe(org.babyfish.jimmer.sql.JSqlClient client) {}`，jOOQ 用 `public void archProbe(org.jooq.DSLContext ctx) {}`；方法参数不被 `javac` 擦除，也不被 NullAway 编译截胡或牵连 `@SpringBootTest`）-> 单独运行 `./gradlew test --tests '*ArchitectureRulesTest'`（Maven 用 `./mvnw test -Dtest=ArchitectureRulesTest`），确认报错含规则名与修复提示 -> 撤销并复跑全绿。
+**`red-green` 探针**：在任一 `@RestController` 添加带持久层类型入参的临时方法（Jimmer 用 `public void archProbe(org.babyfish.jimmer.sql.JSqlClient client) {}`，jOOQ 用 `public void archProbe(org.jooq.DSLContext ctx) {}`；方法参数不被 `javac` 擦除，也不被 NullAway 编译截胡或牵连 `@SpringBootTest`）-> 单独运行 `./gradlew test --tests '*ArchitectureRulesTest'`，确认报错含规则名与修复提示 -> 撤销并复跑全绿。
