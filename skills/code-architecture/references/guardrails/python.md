@@ -16,8 +16,8 @@ uv run alembic upgrade head && uv run alembic check && uv run pytest tests/integ
 
 ## 二、`pyproject.toml` 最小核心配置
 
-- **`[tool.tach]` 只声明入口与实际存在的业务模块**：基础设施目录无需逐个枚举（未声明基建包默认放行，不反向依赖 `app.modules.*` 由下方 AST 单测统一守住）；既有项目历史违规用 `uv run tach sync` 收敛基线。
-- **必防硬坑**：`[tool.pytest.ini_options]` 配 `pythonpath = ["."]` 与 `asyncio_mode = "auto"`；Ruff 开 `keep-runtime-typing = true`（防 `UP` 破坏 FastAPI/Pydantic 运行时注解），不启 `TC` 与 `PLR0913`。
+- **`[tool.tach]` 只声明实际存在的入口（`app.main` / `app.cli` / `app.workers`）与业务模块**：基础设施目录无需逐个枚举（未声明基建包默认放行，不反向依赖 `app.modules.*` 由下方 AST 单测统一守住）；既有项目历史违规用 `uv run tach sync` 收敛基线。
+- **必防硬坑**：`[tool.pytest.ini_options]` 配 `pythonpath = ["."]`、`asyncio_mode = "auto"` 与 `asyncio_default_fixture_loop_scope = "function"`；Ruff 排除 `alembic/versions` 并开 `keep-runtime-typing = true`（防 `UP` 破坏 FastAPI/Pydantic 运行时注解），不启 `TC` 与 `PLR0913`。
 
 ```toml
 [tool.fastapi]
@@ -26,9 +26,11 @@ entrypoint = "app.main:app"
 [tool.pytest.ini_options]
 pythonpath = ["."]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "FAST"]
@@ -62,9 +64,9 @@ from = ["app.modules.orders", "app.modules.inventory"]
 visibility = ["app.main"]
 ```
 
-## 三、`tests/unit/test_architecture.py`（4 条核心边界）
+## 三、`tests/unit/test_architecture.py`（核心边界）
 
-`tach check` 守跨模块门面与无环；以下单测守住基建方向、接入层禁碰表与业务层禁 Web（`api/` 与 `interface.py` 放行 `sqlalchemy` 的 `AsyncSession` 事务传参）：
+`tach check` 守跨模块门面与无环；以下单测守住基建与 `clients/` 方向、公共区零框架、业务层禁 Web 及接入层禁碰表（`api/` 经 `app.db.session` 注入会话，仅 `interface.py` 放行 `sqlalchemy` 的 `AsyncSession` 事务传参）：
 
 ```python
 import ast
@@ -109,6 +111,14 @@ def test_python_architecture_boundaries() -> None:
                 m for m in imports if m == f"{prefix}modules" or m.startswith(f"{prefix}modules.")
             }
             assert not bad, f"{py_file} 基础设施/公共区禁止反向依赖 app.modules: {bad}"
+        if top == "clients":
+            bad = (imports & WEB_PKGS) | {
+                m
+                for m in imports
+                if m in {f"{prefix}middlewares", f"{prefix}handlers"}
+                or m.startswith((f"{prefix}middlewares.", f"{prefix}handlers."))
+            }
+            assert not bad, f"{py_file} clients/ 禁止依赖 Web 框架或 middlewares/handlers: {bad}"
         if top in {"errors", "types", "utils"}:
             bad = imports & (WEB_PKGS | ORM_PKGS)
             assert not bad, f"{py_file} 无框架公共区禁止导入 Web/ORM: {bad}"
@@ -118,14 +128,11 @@ def test_python_architecture_boundaries() -> None:
                 bad = imports & WEB_PKGS
                 assert not bad, f"{py_file} 非接入层禁止依赖 Web 框架 {bad}，请留在 api/。"
             if role in {"api", "interface"}:
-                bad = {
+                banned_orm = ORM_PKGS if role == "api" else {"alembic"}
+                bad = (imports & banned_orm) | {
                     m
                     for m in imports
-                    if m == "alembic"
-                    or (
-                        m.startswith(prefix)
-                        and any(s in PERSISTENCE_SEGMENTS for s in m.split("."))
-                    )
+                    if m.startswith(prefix) and any(s in PERSISTENCE_SEGMENTS for s in m.split("."))
                 }
-                assert not bad, f"{py_file} 禁止直触或导出持久层 models/repositories: {bad}"
+                assert not bad, f"{py_file} 禁止直触或导出持久层: {bad}"
 ```

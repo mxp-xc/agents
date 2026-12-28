@@ -16,10 +16,11 @@
 
 ### 1. `modules/` 发现策略
 
-在 `src/main/resources/application.yml`（或 `.properties`）声明 `spring.modulith.detection-strategy=com.example.app.ModulesDetectionStrategy`（生产仅引 `spring-modulith-api`，未引 `core` 时不触发类加载），并在 `src/test/java/com/example/app/ModulesDetectionStrategy.java` 实现（仅注册 `modules/*` 为逻辑名 `modules.<name>` 的业务模块）：
+- **启用 Modulith 运行时特性（默认，如 `spring-modulith-starter-jdbc` 异步事件）**：将 `ModulesDetectionStrategy` 放在主源码 `src/main/java/com/example/app/config/ModulesDetectionStrategy.java`，并在 `src/main/resources/application.yml` 声明 `spring.modulith.detection-strategy=com.example.app.config.ModulesDetectionStrategy`（避免生产 `bootJar` 找不到测试类崩溃）。
+- **仅做测试期架构校验（生产仅引 `spring-modulith-api`）**：策略类与 `spring.modulith.detection-strategy` 配置一并放在 `src/test/`（如 `application-test.yml`）。
 
 ```java
-package com.example.app;
+package com.example.app.config; // 仅测试期使用时放 src/test/java/com/example/app
 
 import java.util.stream.Stream;
 import org.springframework.modulith.core.ApplicationModuleDetectionStrategy;
@@ -96,7 +97,8 @@ class ArchitectureRulesTest {
     static final ArchRule commonMustNotDependOnWebOrPersistence =
         noClasses().that().resideInAnyPackage(PURE_COMMON)
             .should().dependOnClassesThat().resideInAnyPackage(
-                "org.springframework.web..", "jakarta.servlet..", "org.babyfish.jimmer..", "org.jooq..")
+                "org.springframework.web..", "jakarta.servlet..",
+                "org.springframework.jdbc..", "org.babyfish.jimmer..", "org.jooq..")
             .allowEmptyShould(true)
             .because("errors/types/utils 禁止依赖 Web 或持久层框架。");
 
@@ -110,7 +112,7 @@ class ArchitectureRulesTest {
                 CanBeAnnotated.Predicates.annotatedWith("org.babyfish.jimmer.sql.Entity")
                     .or(JavaClass.Predicates.resideInAnyPackage(
                         "..internal.repositories..", "..internal.models..",
-                        "org.babyfish.jimmer..", "org.jooq..")))
+                        "org.springframework.jdbc..", "org.babyfish.jimmer..", "org.jooq..")))
             .allowEmptyShould(true)
             .because("Controller 禁止直触持久层或暴露 @Entity，请经同模块 services 返回 DTO record。");
 
@@ -138,6 +140,7 @@ class ArchitectureRulesTest {
     static final ArchRule noJimmerParentAggregators =
         noClasses().that(DescribedPredicate.not(JIMMER_PARENT_AGGREGATORS))
             .should().dependOnClassesThat(JIMMER_PARENT_AGGREGATORS)
+            .allowEmptyShould(true)
             .because("请直接使用本模块生成的 *Table.$ / *Fetcher.$，不要引用父包跨模块聚合器。");
 }
 ```
@@ -145,4 +148,4 @@ class ArchitectureRulesTest {
 ## 三、Gradle 与空安全必防硬坑
 
 - **NullAway 零样板配置**：对主源码根包配 `NullAway:AnnotatedPackages=com.example.app` + `NullAway:JSpecifyMode=true`（无需给全仓几十个子包手铺 `package-info.java`；`AnnotatedPackages` 与 `OnlyNullMarked` 互斥，勿同时设），排除生成目录 `.*/(generated-sources|generated/sources|generated-src)/.*`；**测试编译关 ErrorProne 必须写 `options.errorprone.enabled.set(false)`**（写 `isEnabled = false` 会绑定 Gradle `Task.isEnabled` 静默跳过 `compileTestJava`）。
-- **测试分层与迁移校验**：用 JUnit `@Tag("architecture" | "unit" | "integration")` 拆出脱离容器秒跑的 `architectureTest` / `unitTest`；Mockito 在现代 JDK 下需通过 `configurations.create("mockitoAgent")` 挂载 `-javaagent`；Jimmer 测试 profile 开 `jimmer.database-validation-mode=ERROR`；既有项目历史违规用 `FreezingArchRule.freeze(rule)` 冻结收缩。
+- **测试分层与迁移校验**：用 JUnit `@Tag("architecture" | "unit" | "integration")` 拆出脱离容器秒跑的 `architectureTest` / `unitTest`（默认 `test` 可 `excludeTags("architecture", "unit")` 避免 `check` 重复执行）；Mockito 在现代 JDK 下需通过 `configurations.create("mockitoAgent")` 挂载 `-javaagent`；Jimmer 测试 profile 开 `jimmer.database-validation-mode=ERROR`；既有项目历史违规用 `FreezingArchRule.freeze(rule)` 冻结收缩。

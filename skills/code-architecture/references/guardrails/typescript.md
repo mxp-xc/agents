@@ -1,8 +1,8 @@
 # TypeScript 机械架构护栏
 
-统一覆盖全栈 Web、前端 SPA、独立 Node/TS 后端与 Workspace Monorepo。仅按项目实际存在的半区裁剪规则。
+按项目实际存在的半区裁剪规则；Workspace Monorepo 在各子包独立跑 `depcruise src`，根上按需补 1 条 `apps/([^/]+)/` 禁运行时互引其他 `apps/`。
 
-## 一、双级验证脚本与 `red-green` 探针
+## 一、双级验证与 `red-green` 探针
 
 `package.json` 的 `scripts`（Vite solution-style `tsconfig.json` 用 `tsrs -p tsconfig.app.json --noEmit`；Project References 用 `tsrs -b --noEmit`）：
 
@@ -20,21 +20,13 @@
 }
 ```
 
-```bash
-# 1. 秒级无容器内循环（每次改码必跑；含 PGlite 内存真 PG 迁移与离线单测）
-bun run check
-
-# 2. 全量外循环（改表、改构建、Workspace 发版与交付前必跑）
-bun run build                                    # 有构建产物时
-bunx sherif                                      # Workspace Monorepo
-bunx drizzle-kit check && bunx drizzle-kit generate
-```
-
-**`red-green` 探针**：在受保护边界植入使用项目主别名的临时越界导入（如在 `src/modules/orders/services/` 导入 `hono` 或另一模块的 `tables/`，或前端跨 feature 导入内部文件）→ 跑 `bun run lint:arch` 确认报红并打印 `comment` → 撤销并复跑全绿。
+- **内循环**：`bun run check`（每次改码必跑；含 PGlite 内存真 PG 迁移与离线单测）
+- **外循环**：按需执行 `bun run build`、`bunx sherif`（Monorepo）、`bunx drizzle-kit check && bunx drizzle-kit generate`
+- **`red-green` 探针**：在受保护边界用项目主别名插入临时越界导入（如 `services/` 导入 `hono` 或跨模块 `tables/`，或前端跨 feature 导入内部文件）→ 跑 `bun run lint:arch` 确认报红并输出 `comment` → 撤销复绿。
 
 ## 二、Oxlint 最小配置
 
-- `plugins` 会覆盖默认插件集，须保留 `"oxc"`；`options.typeAware` 仅写在根配置，全量类型检查走独立 `typecheck` 脚本（避免 `typeCheck: true` 跳过 `ignorePatterns`）；纯 Bun 无 Node 环境改用 `.oxlintrc.json`。
+`plugins` 须保留 `"oxc"`；`options.typeAware: true` 仅写根配置且需配套 `oxlint-tsgolint`/`tsrs`（沿用 `tsc` 仓库勿盲开），全量类型检查走 `typecheck` 脚本；纯 Bun 无 Node 环境改用 `.oxlintrc.json`。
 
 ```ts
 // oxlint.config.ts（含前端时 plugins 加 "react"）
@@ -44,38 +36,31 @@ export default defineConfig({
   plugins: ["oxc", "typescript", "unicorn", "import"],
   categories: { correctness: "error" },
   options: { typeAware: true },
-  ignorePatterns: [
-    "dist/**",
-    ".next/**",
-    "drizzle/**",
-    "src/api/generated/**",
-    "**/routeTree.gen.ts",
-  ],
+  ignorePatterns: ["node_modules/**", "dist/**", ".next/**", "drizzle/**", "**/routeTree.gen.ts"],
   rules: { "typescript/no-floating-promises": "error" },
 });
 ```
 
-## 三、`dependency-cruiser` 核心依赖红线
+## 三、`dependency-cruiser` 核心红线
 
-执行 `bunx depcruise --init oneshot` 生成基座（**保留生成的 `options.tsConfig`、`doNotFollow` 与 `not-to-unresolvable`，不要整文件覆盖**），将下方常量放在 `/** @type ... */` **上方**后合并 `forbidden` 数组：
+执行 `bunx depcruise --init oneshot` 生成基座（**保留生成的 `options.tsConfig`、`doNotFollow` 与 `not-to-unresolvable`**），将常量放 `/** @type ... */` **上方**（防 `oxlint` 误报）并合并下方 `forbidden`；存量分批重整用 `depcruise-baseline` 加 `--ignore-known`。
 
 **防假绿必查（3 条）**：
 
-1. **未装 `typescript` 会扫描 `0 modules` 静默退出 `0`**；早于 `.tsx` 创建初始化会漏 `.tsx` 扩展名（删配置重跑 init）。
-2. **Vite solution-style `tsconfig.json`**：将 `options.tsConfig.fileName` 指向含 `paths` 的 `tsconfig.app.json`；`not-to-dev-dep` 误报 `.d.ts` 时豁免 `"[.]d[.]ts$"`；用 `node:async_hooks` 时移除 `no-deprecated-core` 对 `^async_hooks$` 误报。
-3. **跨包与存量基线**：外部包正则统一写 `(^|/)node_modules/`（兼容 `bun`/`pnpm`）；辅助常量须置于 `/** @type ... */` 上方（防 `oxlint` 误报）；存量分批重整用 `bunx depcruise-baseline src --config .dependency-cruiser.cjs` 并加 `--ignore-known`。
+1. **`tsPreCompilationDeps` 必须改为 `"specify"`**：默认 `true` 不标记 `preCompilationOnly`，会导致所有 `preCompilationOnly: false` 规则永久假绿。
+2. **未装 `typescript` 会扫 `0 modules` 静默退出 `0`**；早于 `.tsx` 创建初始化会漏 `.tsx`（删配置重跑 init）。
+3. **Vite solution-style `tsconfig.json`**：将 `options.tsConfig.fileName` 指向含 `paths` 的 `tsconfig.app.json`；外部包正则写 `(^|/)node_modules/`（兼容 `bun`/`pnpm`）；`not-to-dev-dep` 误报 `.d.ts` 时豁免 `"[.]d[.]ts$"`，用 `node:async_hooks` 时移除 `no-deprecated-core` 对 `^async_hooks$` 误报。
 
 ```js
 // 置于 /** @type {import('dependency-cruiser').IConfiguration} */ 上方
-const ROUTES_DIR = "(?:app|routes|pages)";
+const ROUTES = "(?:app|routes|pages)";
 const WEB_PKGS = "(^|/)node_modules/(express|hono|@hono|fastify|@nestjs)(/|$)";
 const ORM_PKGS = "(^|/)node_modules/(drizzle-orm|@prisma/client|typeorm)(/|$)";
 
 const forbidden = [
-  // ── 服务端与通用核心边界（5 条 + 防环） ──
   {
     name: "no-cross-module-internals",
-    comment: "跨模块仅可从 src/modules/<target>/index.ts 公开门面导入。",
+    comment: "跨模块仅可从 modules/<target>/index.ts 公开门面导入。",
     severity: "error",
     from: { path: "^src/modules/([^/]+)/" },
     to: {
@@ -85,52 +70,37 @@ const forbidden = [
   },
   {
     name: "entrypoints-use-module-facade",
-    comment:
-      "server / cli / workers 与顶层路由仅可从 src/modules/<target>/index.ts 或模块 routes 导入。",
+    comment: "server / cli / workers 与顶层路由仅可从 modules/<target>/index.ts 或 routes/ 导入。",
     severity: "error",
-    from: { path: `^src/(server|workers?|cli|${ROUTES_DIR})(\\.ts$|/)` },
-    to: {
-      path: "^src/modules/[^/]+/",
-      pathNot: "^src/modules/[^/]+/(index\\.ts$|routes?(\\.ts$|/))",
-    },
+    from: { path: `^src/(server\\.ts$|workers/|cli/|${ROUTES}/)` },
+    to: { path: "^src/modules/[^/]+/", pathNot: "^src/modules/[^/]+/(index\\.ts$|routes/)" },
   },
   {
-    name: "module-index-no-persistence",
-    comment: "模块门面 index.ts 禁导出 tables/repositories。",
-    severity: "error",
-    from: { path: "^src/modules/[^/]+/index\\.ts$" },
-    to: { path: "^src/modules/[^/]+/(tables?|repos?|repositories)(\\.ts$|/)" },
-  },
-  {
-    name: "routes-no-tables-or-orm",
+    name: "facade-and-routes-no-persistence",
     comment:
-      "路由禁直触模块 tables、repositories 或 ORM（允许透传 persistence 会话句柄与 import type）。",
+      "模块门面 index.ts 与路由禁直触 tables/、repositories/ 或 ORM（允许 import type 与透传会话）。",
     severity: "error",
-    from: { path: `^src/(modules/[^/]+/routes?(\\.ts$|/)|${ROUTES_DIR}/)` },
+    from: { path: `^src/(modules/[^/]+/(index\\.ts$|routes/)|${ROUTES}/)` },
     to: {
-      path: `^src/modules/[^/]+/(tables?|repos?|repositories)(\\.ts$|/)|${ORM_PKGS}`,
+      path: `^src/modules/[^/]+/(tables|repositories)/|${ORM_PKGS}`,
       preCompilationOnly: false,
     },
   },
   {
-    name: "business-and-clients-no-web",
-    comment: "模块业务层与 clients 禁反向依赖 routes、middlewares、handlers 或 Web 框架。",
+    name: "business-no-web",
+    comment: "业务层与 clients/ 禁依赖 routes/、middlewares/、handlers/ 或 Web 框架。",
     severity: "error",
-    from: {
-      path: "^src/(modules/[^/]+/(services?|contracts?|rules?|repos?|repositories|tables?)|clients)(\\.ts$|/)",
-    },
-    to: {
-      path: `^src/(modules/[^/]+/routes?(\\.ts$|/)|(middlewares|handlers)(\\.ts$|/))|${WEB_PKGS}`,
-    },
+    from: { path: "^src/(modules/[^/]+/(services|contracts|rules|repositories|tables)/|clients/)" },
+    to: { path: `^src/(modules/[^/]+/routes/|(middlewares|handlers)/)|${WEB_PKGS}` },
   },
   {
-    name: "infra-and-common-no-business",
-    comment: "根包基础设施与公共区禁反向依赖 modules/ 或 features/。",
+    name: "infra-and-shared-no-business",
+    comment: "根包基础设施、公共区与前端共享层禁反向依赖 modules/、features/ 或路由壳。",
     severity: "error",
     from: {
-      path: "^src/(config|security|middlewares|handlers|persistence|observability|clients|errors|types|utils|lib/utils)(\\.ts$|/)",
+      path: "^src/(config|security|middlewares|handlers|persistence|observability|clients|errors|types|utils|components|hooks|stores|lib|api)/",
     },
-    to: { path: "^src/(modules|features)/" },
+    to: { path: `^src/(modules|features|${ROUTES})/` },
   },
   {
     name: "no-runtime-cycles",
@@ -139,22 +109,21 @@ const forbidden = [
     from: { path: "^src/" },
     to: { circular: true, preCompilationOnly: false },
   },
-
-  // ── 全栈 / 前端半区按需追加（纯后端项目删去以下 2 条） ──
+  // ── 全栈 / 前端按需保留（纯后端删去以下 2 条） ──
   {
     name: "no-client-into-server",
     comment: "客户端半区禁导入服务端模块、基建或 *.server.ts。",
     severity: "error",
     from: { path: "^src/(features|components|hooks|stores|lib)/" },
     to: {
-      path: "^src/(modules|security|middlewares|handlers|persistence|observability|clients)(\\.ts$|/)|\\.server\\.ts$",
+      path: "^src/(modules|security|middlewares|handlers|persistence|observability|clients)/|\\.server\\.ts$",
     },
   },
   {
-    name: "no-route-or-cross-feature-internals",
+    name: "no-cross-feature-internals",
     comment: "路由与跨业务域仅可从 features/<target>/index.ts(x) 导入。",
     severity: "error",
-    from: { path: `^src/(?:${ROUTES_DIR}/|features/([^/]+)/)` },
+    from: { path: `^src/(?:${ROUTES}/|features/([^/]+)/)` },
     to: {
       path: "^src/features/[^/]+/",
       pathNot: ["^src/features/$1/", "^src/features/[^/]+/index\\.tsx?$"],

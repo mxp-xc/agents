@@ -42,7 +42,7 @@
 <粘贴 guardrails/*.md 内循环命令：lint + typecheck + format:check + 架构护栏 + 离线单测>
 
 # 2. 全量外循环（改表、改契约与交付前必跑）
-<粘贴 guardrails/*.md 外循环命令：迁移校验 + 真库集成测试 + 契约漂移检查>
+<粘贴 guardrails/*.md 外循环命令：构建 / 迁移校验 / 集成测试>
 ```
 
 - 护栏定义位置：`<pyproject.toml + tests/unit/test_architecture.py | oxlint.config.ts + .dependency-cruiser.cjs | build.gradle.kts + ArchitectureRulesTest.java>`

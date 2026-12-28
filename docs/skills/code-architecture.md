@@ -9,18 +9,18 @@
 
 ## 目录职责与单一事实源
 
-| 位置                                                                                                              | 单一事实源职责                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [SKILL.md](../../skills/code-architecture/SKILL.md)                                                               | 触发指针、入口分流、5 步闭环、门禁与离线降级                                                     |
-| [references/architecture-principles.md](../../skills/code-architecture/references/architecture-principles.md)     | 通用工程准则、阶段策略、目录与拆包协作、数据/空间红线、响应与错误协议、短事务与外部调用边界      |
-| [references/coding-standards-template.md](../../skills/code-architecture/references/coding-standards-template.md) | 目标仓库高密路由版 `docs/CODING_STANDARDS.md` 模板                                               |
-| [references/stacks/python.md](../../skills/code-architecture/references/stacks/python.md)                         | Python / FastAPI / CLI 自包含项目根、固定槽位、异步/事务/Alembic 与外部客户端落地方案            |
-| [references/stacks/typescript.md](../../skills/code-architecture/references/stacks/typescript.md)                 | TypeScript 全栈单仓、Monorepo Live Types、前端 SPA 与独立后端落地方案                            |
-| [references/stacks/java.md](../../skills/code-architecture/references/stacks/java.md)                             | Java / Spring Boot 单项目与 Gradle 多模块骨架、零 Lombok 纪律、Jimmer/jOOQ 与 Modulith 事件方案  |
-| [references/guardrails/python.md](../../skills/code-architecture/references/guardrails/python.md)                 | `pyproject.toml` 内 `[tool.tach]` / Ruff / `ty` / Alembic 钩子、AST 边界单测与双级验证探针       |
-| [references/guardrails/typescript.md](../../skills/code-architecture/references/guardrails/typescript.md)         | Oxlint / `tsrs` / Oxfmt、`dependency-cruiser` 统一前后端与全栈隔离规则、防假绿陷阱与双级验证探针 |
-| [references/guardrails/java.md](../../skills/code-architecture/references/guardrails/java.md)                     | Spring Modulith + ArchUnit 规则、Spotless / 包级 `@NullMarked` NullAway、模块化分级测试与探针    |
-| [agents/openai.yaml](../../skills/code-architecture/agents/openai.yaml)                                           | 英文展示文案、`default_prompt` 与 `allow_implicit_invocation: true`                              |
+| 位置                                                                                                              | 单一事实源职责                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [SKILL.md](../../skills/code-architecture/SKILL.md)                                                               | 触发指针、入口分流、5 步闭环、门禁与离线降级                                                         |
+| [references/architecture-principles.md](../../skills/code-architecture/references/architecture-principles.md)     | 通用工程准则、目录与拆包协作、数据/空间红线、响应与错误协议、短事务与外部调用边界                    |
+| [references/coding-standards-template.md](../../skills/code-architecture/references/coding-standards-template.md) | 目标仓库高密路由版 `docs/CODING_STANDARDS.md` 模板                                                   |
+| [references/stacks/python.md](../../skills/code-architecture/references/stacks/python.md)                         | Python / FastAPI / CLI 自包含项目根、固定槽位、异步/事务/Alembic 与外部客户端落地方案                |
+| [references/stacks/typescript.md](../../skills/code-architecture/references/stacks/typescript.md)                 | TypeScript 全栈单仓、Monorepo Live Types、前端 SPA 与独立后端落地方案                                |
+| [references/stacks/java.md](../../skills/code-architecture/references/stacks/java.md)                             | Java / Spring Boot 单项目与 Gradle 多模块骨架、零 Lombok 纪律、Jimmer/jOOQ 与 Modulith 事件方案      |
+| [references/guardrails/python.md](../../skills/code-architecture/references/guardrails/python.md)                 | `pyproject.toml` 内 `[tool.tach]` / Ruff / pytest 配置、`ty` 与 Alembic 校验命令、AST 边界单测与探针 |
+| [references/guardrails/typescript.md](../../skills/code-architecture/references/guardrails/typescript.md)         | Oxlint / `tsrs` / Oxfmt、`dependency-cruiser` 统一前后端与全栈隔离规则、防假绿陷阱与双级验证探针     |
+| [references/guardrails/java.md](../../skills/code-architecture/references/guardrails/java.md)                     | Spring Modulith + ArchUnit 核心边界、Spotless / JSpecify + NullAway、模块化分级测试与探针            |
+| [agents/openai.yaml](../../skills/code-architecture/agents/openai.yaml)                                           | 英文展示文案、`default_prompt` 与 `allow_implicit_invocation: true`                                  |
 
 ## 扩展与维护约定
 

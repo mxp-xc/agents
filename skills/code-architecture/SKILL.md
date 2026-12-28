@@ -1,6 +1,6 @@
 ---
 name: code-architecture
-description: "Set up or restructure modular code architecture: vertical module boundaries, data ownership, docs/CODING_STANDARDS.md routing manifest, and automated guardrails. Use for new projects, new modules, entangled pre-launch code, or retrofitting boundary checks."
+description: "Design or restructure modular code architecture and automated boundary guardrails (tach, dependency-cruiser, Spring Modulith, ArchUnit). Use when bootstrapping a repo, adding or splitting business modules, untangling pre-launch code, or setting up docs/CODING_STANDARDS.md."
 ---
 
 # 代码架构与模块化边界
@@ -9,7 +9,7 @@ description: "Set up or restructure modular code architecture: vertical module b
 
 先检查目标仓库是否存在 `docs/CODING_STANDARDS.md`（或其他明确架构规范）：
 
-- **已有规范**：遵循既有约定，跳过全仓蓝图重建。新增模块时先读 [architecture-principles.md](references/architecture-principles.md)（拆包 4 问与边界红线）及第 2 步对应栈参考，落地后同步更新 `docs/CODING_STANDARDS.md` 与护栏模块配置；补齐护栏时读第 4 步对应手册；完成后均执行第 5 步全量验证。
+- **已有规范**：遵循既有约定，跳过全仓蓝图重建。新增或拆分模块时先读 [architecture-principles.md](references/architecture-principles.md)（拆包 4 问与边界红线）及第 2 步对应栈参考，落地后同步更新 `docs/CODING_STANDARDS.md` 与护栏模块配置；补齐护栏时读第 4 步对应手册；完成后均执行第 5 步全量验证。
 - **无规范（存量代码或全新项目）**：依次完成以下 5 步。
 
 ## 执行步骤
@@ -47,15 +47,15 @@ description: "Set up or restructure modular code architecture: vertical module b
 
 ### 3. 落盘路由规范与标杆垂直切片
 
-读取 [coding-standards-template.md](references/coding-standards-template.md)，在目标仓库创建或补齐精简版 `docs/CODING_STANDARDS.md`。若仓库存在或新建根级 `AGENTS.md`，补 1 行指针指向规范文档与验证命令（使用 Claude Code 协作时可配单行 `CLAUDE.md` 写入 `@AGENTS.md`）。
+读取 [coding-standards-template.md](references/coding-standards-template.md)，在目标仓库创建或补齐精简版 `docs/CODING_STANDARDS.md`。若目标仓库存在 `AGENTS.md`（或空仓初始化新建 `AGENTS.md`），补 1 行指针指向规范文档与验证命令。
 
 同步落盘目录骨架与 1 个标杆垂直切片，使受保护目录与模块真实存在：
 
 - **全新项目**：选取 1 个核心用例实现端到端纵向切片（含关系型 DB 时附首条基线迁移）及单测/离线集成测试；纯前端交付贯穿路由、页面、数据 Hook 与请求客户端的切片（配真实后端或 MSW 测试）。
-- **未上线早期重整**：先将耦合最重的 1 个核心模块重整为标杆切片，其余未迁移模块在第 4 步基线冻结跑绿后再分批迁移。
+- **未上线早期重整**：体量可控时一次全部迁入目标模块骨架；仅当存量规模超出单次范围时，先重整 1 个核心模块并用护栏基线冻结剩余存量，在 `docs/CODING_STANDARDS.md` 登记豁免与清理条件。
 - **已上线补规范与护栏**：保持既有接口契约、HTTP 状态码与表结构兼容，以既有核心用例作为验证切片，存量豁免项登记在 `docs/CODING_STANDARDS.md`。
 
-完成标准：`docs/CODING_STANDARDS.md` 已落盘（存在 `AGENTS.md` 时已补指针）；受保护目录与标杆切片就位且业务测试通过。
+完成标准：`docs/CODING_STANDARDS.md` 已落盘（仓库存在或新建 `AGENTS.md` 时已补指针）；受保护目录与标杆切片就位且业务测试通过。
 
 ### 4. 接入带修复提示的机械护栏与 `red-green` 探针实测
 

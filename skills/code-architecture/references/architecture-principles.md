@@ -64,7 +64,7 @@
 
 内部错误建模与外部传输协议解耦（HTTP 走统一信封，CLI/Worker 映射退出码、死信或重试策略）：
 
-- **唯一业务错误 + 模块分散错误码（Must）**：业务异常收敛到单一 `BusinessException` / `BusinessError(errorCode, message?, cause?)`（`message` 缺省取 `errorCode.defaultMessage`，不按模块派生子类），携带全大写点分层 `ErrorCode`（`<DOMAIN>.<REASON>` 或 `<DOMAIN>.<ACTION>.<REASON>`，常量键名 `.` 换 `_`）；`ErrorCode` 仅含 `(code, defaultMessage)`，由各模块私有定义；前端收敛到单一 `ApiError`。未预期异常对外固定通用文案，原始堆栈仅记 `ERROR` 日志。
+- **唯一业务错误 + 模块分散错误码（Must）**：业务异常收敛到单一 `BusinessException` / `BusinessError(errorCode, message?, cause?)`（`message` 缺省取 `errorCode.defaultMessage`，不按模块派生子类），携带全大写点分层 `ErrorCode`（`<DOMAIN>.<REASON>` 或 `<DOMAIN>.<ACTION>.<REASON>`，常量键名 `.` 换 `_`）；`ErrorCode` 仅含 `(code, defaultMessage)`，通用协议错误码收口在根包 `errors/`，业务错误码由各模块私有定义；前端收敛到单一 `ApiError`。未预期异常对外固定通用文案，原始堆栈仅记 `ERROR` 日志。
 - **业务 `2xx` 统一信封（Default）**：HTTP 响应采用同构信封 `{ code, message, data }`（Service 层只返回纯 DTO 或抛业务异常，由接入层与全局异常处理器封装）：
   - **业务成功与业务异常走 `2xx`**：成功返回 `200`/`201` + `{ code: "OK", message: "ok", data: T }`；业务层捕获的可预期异常（业务拒绝、外部文件缺失、三方依赖失败）抛 `BusinessException` 返回 `200` + `{ code: "<DOMAIN>.<REASON>", message, data: null }`。业务代码不主动返回 `502`/`503`/`504`（防前置网关误判本节点故障），已捕获的三方依赖失败须同步记 `ERROR` 日志与告警指标；框架或中间件抛出的非 `2xx` 异常保留原状态码并封装为同构信封。
   - **非 JSON 端点（SSE / 文件流）**：SSE 进入流后异常发 `event: error` + `{"code", "message"}` 并关闭；二进制流下载前端须校验 `Content-Type` 或失败特例返非 `2xx` JSON。

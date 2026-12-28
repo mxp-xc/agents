@@ -25,7 +25,7 @@
 
 ```text
 workspace/
-├── AGENTS.md                        # 根导航与单命令验证入口
+├── AGENTS.md                        # [按需/已有时更新] 根导航与单命令验证入口
 ├── docs/CODING_STANDARDS.md         # 模块归属、变更落点、硬禁令与验证命令
 ├── package.json                     # workspaces + `catalog:` 核心依赖锁版本 + 根级验证脚本
 ├── oxlint.config.ts                 # 根级 Lint 配置（按需配 .oxfmtrc.json）
@@ -41,7 +41,7 @@ workspace/
 
 ### 2. 服务端半区（适用 `apps/api/`、`packages/core/` 或全栈单仓根）
 
-各槽位默认按目录组织（极简单资源模块可先用同名 `.ts` 文件，增长后原位转为目录，`dependency-cruiser` 规则均兼容）；`repositories/` 为按需槽位，简单用例在 `services/` 直接调用 Drizzle 操作本模块 `tables/`：
+业务模块统一使用固定槽位目录，简单用例在 `services/` 直接调用 Drizzle 操作本模块 `tables/`：
 
 ```text
 <server-root>/
@@ -66,14 +66,14 @@ workspace/
 │   ├── config/                      # 带框架设施：env.ts（唯一环境变量 Zod 校验入口，全栈单仓拆 env.server.ts / env.client.ts）
 │   ├── security/                    # 带框架设施：actor.ts（ActorProvider 协议）、auth.ts（JWT/Session 验签中间件）、password.ts
 │   ├── middlewares/                 # 带框架设施：trace.ts（AsyncLocalStorage + 回写 X-Trace-Id）、access.ts、cors.ts
-│   ├── handlers/                    # 带框架设施：error.ts（app.onError / app.notFound，BusinessError 返 200 信封，框架异常保原状态码转信封）
-│   ├── persistence/                 # [含 DB/缓存按需] db.ts（连接与事务 helper）、table.ts（snake_case 构造器）、redis.ts、test-db.ts（PGlite）
+│   ├── handlers/                    # 带框架设施：error.ts（app.onError / app.notFound 全局异常转统一信封）
+│   ├── persistence/                 # [含 DB/缓存按需] db.ts（连接与事务 helper）、table.ts（snake_case 构造器）、redis.ts
 │   ├── observability/               # 带框架设施：logger.ts（pino JSON + trace_id + SQL 参数脱敏）、context.ts、telemetry.ts
 │   ├── clients/                     # [按需] 外部不稳定第三方 HTTP/支付/存储/SDK 客户端封装（禁依赖 middlewares/handlers/modules）
 │   ├── errors/                      # 无框架公共：code.ts（ErrorCode 接口）、business-error.ts（单一 BusinessError）
 │   ├── types/                       # 无框架公共：response.ts（ApiResponse<T>）、actor.ts、pagination.ts、brand.ts（禁放业务名词）
 │   └── utils/                       # 无框架公共（按需）：跨 ≥2 模块纯无状态工具
-└── tests/                           # 集成测试（PGlite 真迁移切片）与共享夹具（纯单测亦可就近 *.test.ts）
+└── tests/                           # 集成测试（PGlite 辅助 test-db.ts 与真迁移切片）与共享夹具（纯单测亦可就近 *.test.ts）
 ```
 
 ### 3. 客户端半区（适用 `apps/web/` 或全栈单仓根）
@@ -85,7 +85,7 @@ workspace/
 ├── src/
 │   ├── main.tsx / index.css         # [Vite SPA] 挂载入口与 Tailwind 入口
 │   ├── routes/ (或 Next.js app/)    # 纯薄路由壳：布局、beforeLoad 鉴权守卫、loader 预取、挂载页面与根 errorComponent
-│   ├── features/                    # 客户端业务域：外部仅经 features/<domain>/index.ts 导入（极简域 api/models 可先用同名 .ts）
+│   ├── features/                    # 客户端业务域：外部仅经 features/<domain>/index.ts 导入
 │   │   └── orders/
 │   │       ├── index.ts             # 公开门面（导出页面组件、公开类型与 queryOptions）
 │   │       ├── api/                 # 本域请求函数 / oRPC Hooks 与 Query Keys
@@ -114,7 +114,7 @@ workspace/
 - **Node 原生 TS、路径别名与 Drizzle 迁移（Must）**：
   - `tsconfig` 开启 `strict`、`noUncheckedIndexedAccess`、`erasableSyntaxOnly`、`verbatimModuleSyntax`，**删除 `baseUrl`**（避免 `tsrs` 报 TS5102）；`ErrorCode` 等常量用 `as const satisfies Record<string, ErrorCode>` 与判别联合替代 `enum`。
   - Vite 应用开启 `resolve.tsconfigPaths: true` 并配 `{"@/*": ["./src/*"]}`（`tests/` 引用 `@/*` 时纳入 `tsconfig.app.json` `include`）；纯 Node 无 Bundler 后端相对导入显式写 `.ts` 扩展名，内部别名用 `package.json#imports`（`#/*`）。
-  - `drizzle.config.ts` 的 `schema` 用 glob（`"./src/modules/*/{table.ts,tables/*.ts}"`）汇聚各模块独占表，设 `migrations: { prefix: "timestamp" }` 且生成时传 `--name <desc>`（按时间有序，避免无序随机词与多分支撞号）。
+  - `drizzle.config.ts` 的 `schema` 用 glob（`"./src/modules/*/tables/*.ts"`）汇聚各模块独占表，设 `migrations: { prefix: "timestamp" }` 且生成时传 `--name <desc>`（按时间有序，避免无序随机词与多分支撞号）。
 - **前端错误边界与登录防环（Must）**：
   - `lib/api-client.ts` 附鉴权头、读响应头追踪 ID；`res.ok && body.code === "OK"` 解包返回 `body.data`，其余抛零框架 `ApiError{code, message, status, traceId?}`。
-  - HTTP `401` 仅由 `api-client` 调 `auth-store.logout()` 清凭证并执行 `queryClient.clear()`，重定向完全交给鉴权布局路由的 `beforeLoad` 守卫（禁 `api-client` 直引路由或 UI 组件）。
+  - HTTP `401` 仅由 `api-client` 调 `auth-store.logout()` 清凭证并执行 `queryClient.clear()`，重定向由鉴权布局路由的 `beforeLoad`（导航时）与布局组件订阅 `auth-store`（页面停留期触发 401）接管，禁 `api-client` 直引路由或 UI 组件。
