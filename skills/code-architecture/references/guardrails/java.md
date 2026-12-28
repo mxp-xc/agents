@@ -1,18 +1,30 @@
 # Java + Spring Boot 机械架构护栏
 
-## 一、Spring Modulith + 带修复提示的 ArchUnit 护栏（必选）
+## 一、双级验证命令与 `red-green` 探针
 
-### 1. `modules/` 发现策略配置（必配）
+```bash
+# 1. 秒级无容器内循环（每次改码必跑）
+./gradlew spotlessCheck compileJava architectureTest unitTest
 
-生产仅引轻量注解包 `org.springframework.modulith:spring-modulith-api`（供 `@ApplicationModule` 与 `@NamedInterface`），测试引 `org.springframework.modulith:spring-modulith-starter-test` 与 `com.tngtech.archunit:archunit-junit5`。
+# 2. 全量外循环（改表、改契约与交付前必跑，含 Testcontainers 真库迁移与集成测试）
+./gradlew check
+```
 
-在 `src/main/resources/application.properties`（或 `application.yml`）声明发现策略（Spring Modulith 2.0 通过 Spring Boot `ConfigData` 读取 `application.properties`/`application.yml`，忽略 `spring.properties`；生产未引 `spring-modulith-core` 时不触发类加载）：
+**`red-green` 探针**：在任一 `@RestController` 添加带持久层类型入参的临时方法（Jimmer 用 `public void archProbe(org.babyfish.jimmer.sql.JSqlClient client) {}`，jOOQ 用 `public void archProbe(org.jooq.DSLContext ctx) {}`）→ 运行 `./gradlew architectureTest`（或 `./gradlew test --tests '*ArchitectureRulesTest'`），确认报错含规则名与修复提示 → 撤销并复跑全绿。
+
+## 二、Spring Modulith + 带修复提示的 ArchUnit 护栏（必选）
+
+### 1. `modules/` 发现策略配置
+
+生产仅引轻量注解包 `org.springframework.modulith:spring-modulith-api`，测试引 `org.springframework.modulith:spring-modulith-starter-test` 与 `com.tngtech.archunit:archunit-junit5`。
+
+在 `src/main/resources/application.yml`（或 `application.properties`）声明发现策略（Spring Modulith 通过 Spring Boot `ConfigData` 读取，生产未引 `spring-modulith-core` 时不触发类加载）：
 
 ```properties
 spring.modulith.detection-strategy=com.example.app.ModulesDetectionStrategy
 ```
 
-在 `src/test/java/com/example/app/ModulesDetectionStrategy.java` 落地策略（放测试目录，避免生产 JAR 携带 `spring-modulith-core`/ArchUnit；仅将 `modules/*` 直接子包注册为业务模块，逻辑名为 `modules.<name>`，如 `@ApplicationModule(allowedDependencies = {"modules.inventory"})`）：
+在 `src/test/java/com/example/app/ModulesDetectionStrategy.java` 落地策略（放测试目录避免生产 JAR 携带 ArchUnit；仅将 `modules/*` 直接子包注册为业务模块，逻辑名为 `modules.<name>`）：
 
 ```java
 package com.example.app;
@@ -33,35 +45,40 @@ public class ModulesDetectionStrategy implements ApplicationModuleDetectionStrat
 
 ### 2. 核心架构规则（`src/test/java/<basePackage>/ArchitectureRulesTest.java`）
 
-每条规则附带 `.because(...)` 修复提示（按实际根包裁剪）：
+标 `@Tag("architecture")` 归入秒级零容器内循环；每条规则附带 `.because(...)` 修复提示：
 
 ```java
 package com.example.app;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.domain.properties.CanBeAnnotated;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.stereotype.Controller;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+@Tag("architecture")
 @AnalyzeClasses(packages = "com.example.app", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureRulesTest {
 
     private static final String[] ROOT_INFRA = {
-        "com.example.app.config..", "com.example.app.web..",
-        "com.example.app.persistence..", "com.example.app.gateways.."
+        "com.example.app.config..",
+        "com.example.app.security..",
+        "com.example.app.web..",
+        "com.example.app.persistence..",
+        "com.example.app.observability..",
+        "com.example.app.clients.."
     };
 
     private static final String[] PURE_COMMON = {
@@ -72,7 +89,7 @@ class ArchitectureRulesTest {
         JavaClass.Predicates.resideInAnyPackage("com.example.app", "com.example.app.modules")
             .and(CanBeAnnotated.Predicates.annotatedWith("org.babyfish.jimmer.internal.GeneratedBy"));
 
-    // 1. 模块边界、无环与 Jimmer @Entity 表所有权隔离（排除根包设施、无框架公共区与 Jimmer 父包聚合器）
+    // 1. 模块边界、无环与 Jimmer @Entity 表所有权隔离
     @Test
     void modularStructureShouldBeValid() {
         var ignored = JavaClass.Predicates.resideInAnyPackage(ROOT_INFRA)
@@ -81,15 +98,53 @@ class ArchitectureRulesTest {
         ApplicationModules.of(Application.class, ignored).verify();
     }
 
-    // 2. 禁止业务代码引用 Jimmer 父包聚合器（Tables/Fetchers/Immutables），强制使用本模块 *Table.$
+    // 2. 硬禁 Lombok 隐式字节码生成
+    @ArchTest
+    static final ArchRule noLombok =
+        noClasses().should().dependOnClassesThat().resideInAPackage("lombok..")
+            .because("项目禁用 Lombok 隐式生成，请使用 Java record 与显式构造器注入。");
+
+    // 3. 禁止引用 Jimmer 父包聚合器（Tables/Fetchers/Immutables），强制用本模块 *Table.$
     @ArchTest
     static final ArchRule businessCodeMustNotUseJimmerParentAggregators =
-        noClasses().that().resideOutsideOfPackage("com.example.app")
-            .and(DescribedPredicate.not(JIMMER_PARENT_AGGREGATORS))
+        noClasses().that(DescribedPredicate.not(JIMMER_PARENT_AGGREGATORS))
             .should().dependOnClassesThat(JIMMER_PARENT_AGGREGATORS)
             .because("请直接使用本模块生成的 *Table.$ / *Fetcher.$，不要引用父包跨模块聚合器 Tables/Fetchers。");
 
-    // 3. 根包设施禁止反向依赖业务模块
+    // 4. 模块根包仅放公开契约（*Api / *Event / record / enum / package-info），实现统一沉入 internal
+    @ArchTest
+    static final ArchRule moduleRootOnlyContainsPublicContracts =
+        classes().that().resideInAPackage("com.example.app.modules.(*)")
+            .and().haveSimpleNameNotEndingWith("package-info")
+            .should().haveSimpleNameEndingWith("Api")
+            .orShould().haveSimpleNameEndingWith("Event")
+            .orShould().beRecords()
+            .orShould().beEnums()
+            .allowEmptyShould(true)
+            .because("模块根包仅暴露 *Api、*Event、公开 record 或 enum（成组契约放 @NamedInterface api/）；实现类请移入 internal/。");
+
+    // 5. 模块纯规则、DTO 与公开 api/ 契约保持零 IO、零框架依赖
+    @ArchTest
+    static final ArchRule moduleRulesDtosAndApiMustStayPure =
+        noClasses().that().resideInAnyPackage(
+                "com.example.app.modules..api..",
+                "com.example.app.modules..internal.rules..",
+                "com.example.app.modules..internal.dtos..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                "com.example.app.modules..internal.controllers..",
+                "com.example.app.modules..internal.services..",
+                "com.example.app.modules..internal.repositories..",
+                "com.example.app.modules..internal.models..",
+                "com.example.app.web..",
+                "com.example.app.persistence..",
+                "org.springframework.web..",
+                "jakarta.servlet..",
+                "org.babyfish.jimmer..",
+                "org.jooq..")
+            .allowEmptyShould(true)
+            .because("api/、internal/rules 与 internal/dtos 须保持零 IO 纯净，禁止依赖 Controller、Service、持久层或 Web 框架。");
+
+    // 6. 根包设施禁止反向依赖业务模块
     @ArchTest
     static final ArchRule rootInfrastructureMustNotDependOnBusinessModules =
         noClasses().that().resideInAnyPackage(ROOT_INFRA)
@@ -97,90 +152,82 @@ class ArchitectureRulesTest {
             .allowEmptyShould(true)
             .because("根包基础设施不得反向依赖 modules/ 业务模块，请通过参数或公共接口反转依赖。");
 
-    // 4. 无框架公共目录白名单隔离（禁依赖 Spring、Jackson、ORM、Web 或业务模块）
+    // 7. 无框架公共区白名单隔离
     @ArchTest
     static final ArchRule pureCommonPackagesMustStayFrameworkAndModuleFree =
         classes().that().resideInAnyPackage(PURE_COMMON)
             .should().onlyDependOnClassesThat(
                 JavaClass.Predicates.resideInAnyPackage("java..", "org.jspecify..")
                     .or(JavaClass.Predicates.resideInAnyPackage(PURE_COMMON)))
-            .because("errors/types/utils 须保持零外部框架与零业务依赖；带 Web/Jackson 注解的类请放 web/。");
+            .because("errors/types/utils 须零外部框架与零业务依赖；带 Spring/Web/Jackson 注解的类请放 config/、security/ 或 web/。");
 
-    // 5. HTTP Controller 不得绕过 Service 直调持久层或暴露 Jimmer @Entity
+    // 8. 唯一全局异常拦截器收口在 web/handlers/
+    @ArchTest
+    static final ArchRule singleGlobalExceptionHandler =
+        classes().that().areAnnotatedWith(RestControllerAdvice.class)
+            .or().areAnnotatedWith(ControllerAdvice.class)
+            .should().resideInAPackage("com.example.app.web.handlers..")
+            .allowEmptyShould(true)
+            .because("全局异常拦截器须唯一收口在 web/handlers/，禁止在业务模块分散声明 @ControllerAdvice。");
+
+    // 9. Controller 不得直调持久层或暴露 Jimmer @Entity
     @ArchTest
     static final ArchRule controllersMustNotAccessPersistenceOrExposeEntities =
         noClasses().that().areAnnotatedWith(RestController.class)
             .or().areMetaAnnotatedWith(Controller.class)
+            .or().resideInAPackage("com.example.app.modules..internal.controllers..")
             .should().dependOnClassesThat(
                 JavaClass.Predicates.simpleNameEndingWith("Repository")
                     .or(CanBeAnnotated.Predicates.annotatedWith("org.babyfish.jimmer.sql.Entity"))
                     .or(JavaClass.Predicates.resideInAnyPackage(
+                        "..internal.repositories..", "..internal.models..",
                         "..persistence..", "org.babyfish.jimmer..",
                         "org.jooq..", "org.springframework.jdbc..")))
             .allowEmptyShould(true)
-            .because("Controller 禁止直调 Repository/持久层或暴露 @Entity；请调用同模块 Service 并返回不可变 View record。");
+            .because("Controller 禁止直调持久层或暴露 @Entity；请调用同模块 services 并返回 internal/dtos record。");
 
-    // 6. Service 与 Repository 禁止反向依赖接入层或 Spring Web
+    // 10. 模块内 Service/Repository 与 clients/ 禁止反向依赖接入层或 Web 框架
     @ArchTest
-    static final ArchRule serviceAndRepositoryMustNotDependOnWebLayer =
-        noClasses().that().haveSimpleNameEndingWith("Service")
-            .or().haveSimpleNameEndingWith("Repository")
+    static final ArchRule serviceRepositoryAndClientsMustNotDependOnWebLayer =
+        noClasses().that(
+                JavaClass.Predicates.resideInAPackage("com.example.app.modules..")
+                    .and(JavaClass.Predicates.resideInAnyPackage(
+                            "..internal.services..", "..internal.repositories..")
+                        .or(JavaClass.Predicates.simpleNameEndingWith("Service"))
+                        .or(JavaClass.Predicates.simpleNameEndingWith("Repository")))
+                    .or(JavaClass.Predicates.resideInAPackage("com.example.app.clients..")))
             .should().dependOnClassesThat(
                 CanBeAnnotated.Predicates.annotatedWith(RestController.class)
                     .or(CanBeAnnotated.Predicates.metaAnnotatedWith(Controller.class))
                     .or(JavaClass.Predicates.resideInAnyPackage(
-                        "com.example.app.web..", "org.springframework.web..", "jakarta.servlet..")))
-            .because("Service/Repository 禁止反向依赖 Controller 或 Web 框架，请将 HTTP DTO 边界留在接入层。");
+                        "com.example.app.modules..internal.controllers..",
+                        "com.example.app.web..",
+                        "org.springframework.web..",
+                        "jakarta.servlet..")))
+            .allowEmptyShould(true)
+            .because("模块 Service/Repository 与 clients/ 禁止反向依赖 Controller、web/ 或 Web 框架，请将 HTTP 边界留在接入层。");
 
-    // 7. 禁止低层 JDBC 客户端（DSL 内部原生 SQL 字符串逃生口靠评审守住）
+    // 11. 禁止低层 JDBC 客户端
     @ArchTest
     static final ArchRule noLowLevelJdbcSqlClients =
         noClasses().should().dependOnClassesThat()
             .resideInAnyPackage("org.springframework.jdbc.core..", "org.springframework.jdbc.object..")
-            .because("全部数据库读写须使用所选强类型持久层 DSL（Jimmer 或 jOOQ），禁止 JdbcClient/JdbcTemplate。");
-
-    // 8. package-private + CGLIB 代理防坑：事务宿主类与方法禁 final，事务方法禁 private（含 @ApplicationModuleListener 元注解）
-    @ArchTest
-    static final ArchRule transactionalMethodsAndOwnersMustNotBeFinal =
-        methods().that().areAnnotatedWith(Transactional.class)
-            .or().areMetaAnnotatedWith(Transactional.class)
-            .or().areDeclaredInClassesThat().areAnnotatedWith(Transactional.class)
-            .or().areDeclaredInClassesThat().areMetaAnnotatedWith(Transactional.class)
-            .and().areNotPrivate()
-            .should().notHaveModifier(JavaModifier.FINAL)
-            .andShould().beDeclaredInClassesThat().doNotHaveModifier(JavaModifier.FINAL)
-            .allowEmptyShould(true)
-            .because("Spring CGLIB 无法拦截 final 类或 final 方法上的 @Transactional，请移除 final 修饰符。");
-
-    @ArchTest
-    static final ArchRule privateMethodsMustNotBeAnnotatedTransactional =
-        methods().that().areAnnotatedWith(Transactional.class)
-            .or().areMetaAnnotatedWith(Transactional.class)
-            .should().notHaveModifier(JavaModifier.PRIVATE)
-            .allowEmptyShould(true)
-            .because("Spring CGLIB 无法拦截 private 方法，请将 @Transactional 方法改为 package-private 或 public。");
+            .because("全部数据库读写须使用强类型持久层 DSL（Jimmer 或 jOOQ），禁止 JdbcClient/JdbcTemplate。");
 }
 ```
 
-**分层扩展与存量基线**：
-- **DDD 核心域附加规则**：展开四层的模块追加两条带 `.because(...)` 的 ArchUnit 规则（ArchUnit 不支持 `{a,b}` 花括号展开，直接复用 `ROOT_INFRA` 数组）：① `..domain..` 禁止依赖 `ROOT_INFRA` 与 `"..interfaces.."`, `"..application.."`, `"..infrastructure.."`, `"org.springframework.."`, `"jakarta.servlet.."`, `"java.sql.."`, `"org.babyfish.jimmer.."`, `"org.jooq.."`；② `..application..` 禁止依赖 `"..interfaces.."`, `"..infrastructure.."`, `"org.babyfish.jimmer.."`, `"org.jooq.."`。
-- **存量基线冻结**：ArchUnit 默认 `allowEmptyShould = false`（规则 4 的 `resideInAnyPackage` 为逻辑或，只要 `errors` 非空即生效）；存量项目历史违规（含既有 JDBC/ORM）用 `FreezingArchRule.freeze(rule)` + `src/test/resources/archunit.properties`（`freeze.store.default.allowStoreCreation=true`）冻结并随改造收缩，渐进引入 NullAway 时改用 `OnlyNullMarked=true`（逐包落 `package-info.java`，与 `AnnotatedPackages` 互斥）。
+- **存量基线冻结**：既有项目历史违规用 `FreezingArchRule.freeze(rule)` + `src/test/resources/archunit.properties`（`freeze.store.default.allowStoreCreation=true`）冻结并随改造收缩。
 
-## 二、格式化、软预警、空安全与迁移校验护栏
+## 三、格式化、空安全、模块化测试与迁移校验
 
-基于 **Gradle（Kotlin DSL + `gradle/libs.versions.toml`）** 配置：
+基于 **Gradle（Kotlin DSL + `gradle/libs.versions.toml`）**：
 
-- **Spotless**：配 Google Java Format（JDK 25 须用 `2.0.0+`）或 Palantir Java Format，在 `check`（`spotlessCheck`）执行，设 `target("src/*/java/**/*.java")` 排除生成代码。
-- **Checkstyle**：配 `FileLength (max = 350, severity = warning)` 与 `ParameterNumber (max = 4, tokens = METHOD_DEF, severity = warning)`（预警不阻断构建，放行 Spring 构造器注入），排除生成源码包路径。
-- **JSpecify + NullAway**：通过 `net.ltgt.errorprone` 插件启用 NullAway（`JSpecifyMode=true`；JDK 21 上 `javac` 加 `-XDaddTypeAnnotationsToSymbol=true`，JDK 22+ 免配），与 `annotationProcessor(libs.jimmer.apt)` 共存：
-  - 配置 `AnnotatedPackages=<basePackage>` 覆盖全部子包；使用 jOOQ 时同时加 `AcknowledgeRestrictiveAnnotations=true`。
-  - 排除生成源码在 `options.errorprone.excludedPaths` 配正则 `.*/(generated-sources|generated/sources|generated-src)/.*`；关闭测试编译期 Error Prone 写 `options.errorprone.enabled.set(false)`（勿写 `isEnabled = false`，否则绑定 `Task.isEnabled` 静默跳过 `compileTestJava`）。
-- **数据库迁移一致性校验（含关系型 DB 必选）**：集成测试对真实目标库/Testcontainers 跑通 Flyway 迁移；Jimmer 在测试 profile 设 `jimmer.database-validation-mode=ERROR` 校验 `@Entity` 与库表一致；jOOQ 由 `DDLDatabase` 输出至构建生成目录（`build/generated-src/jooq`，不入库），编译期对齐表结构并由集成测试兜底校验被 `-- [jooq ignore start]` … `-- [jooq ignore stop]` 跳过的方言 DDL。
-
-## 三、验证命令与 `red-green` 探针
-
-```bash
-./gradlew check     # 含 jimmer-apt / jOOQ codegen、单测、Modulith/ArchUnit、Spotless、Checkstyle
-```
-
-**`red-green` 探针**：在任一 `@RestController` 添加带持久层类型入参的临时方法（Jimmer 用 `public void archProbe(org.babyfish.jimmer.sql.JSqlClient client) {}`，jOOQ 用 `public void archProbe(org.jooq.DSLContext ctx) {}`；方法参数不被 `javac` 擦除，也不被 NullAway 编译截胡或牵连 `@SpringBootTest`）-> 单独运行 `./gradlew test --tests '*ArchitectureRulesTest'`，确认报错含规则名与修复提示 -> 撤销并复跑全绿。
+- **Spotless**：配置 Palantir Java Format 或 Google Java Format，开启 `removeUnusedImports()` 与 `shortenFullyQualifiedTypes()`，设 `target("src/*/java/**/*.java")` 排除生成代码。
+- **JSpecify + NullAway（对齐 Spring 包级 `@NullMarked`）**：
+  - 使用 `net.ltgt.errorprone` + `net.ltgt.nullaway` 插件，与 `annotationProcessor(libs.jimmer.apt)` 共存。
+  - 主源码编译：`options.errorprone.disableAllChecks.set(true)`、`options.errorprone.error("RequireExplicitNullMarking")`（强制每个包声明 `package-info.java` `@NullMarked`）、`nullaway { onlyNullMarked.set(true); error() }`（使用 jOOQ 时同时设 `acknowledgeRestrictiveAnnotations = true`）。
+  - 排除生成目录正则 `.*/(generated-sources|generated/sources|generated-src)/.*`；测试编译显式写 `options.errorprone.enabled.set(false)`（勿写 `isEnabled = false`，避免绑定 `Task.isEnabled` 跳过 `compileTestJava`）。
+- **模块化测试与 Mockito Java Agent**：
+  - 按需引入对应模块化测试 starter（如 `spring-boot-starter-webmvc-test`）；在 `configurations` 中解析 `mockitoAgent`（`org.mockito:mockito-core`，`isTransitive = false`），为所有 `Test` 任务追加 `jvmArgs("-javaagent:${mockitoAgent.asPath}")`。
+  - 用 JUnit `@Tag("architecture" | "unit" | "integration" | "contract")` 拆分 Gradle 任务，使 `architectureTest` 与 `unitTest` 脱离 Docker 秒级运行。
+- **数据库迁移一致性校验**：集成测试在真实目标库/Testcontainers 跑通 Flyway 迁移；Jimmer 测试 profile 设 `jimmer.database-validation-mode=ERROR`；jOOQ `DDLDatabase` 生成至构建目录 `build/generated-src/jooq`（不入库）并在集成测试兜底验证方言 DDL；有外部消费者时可在集成测试导出并校验 OpenAPI 契约零漂移。

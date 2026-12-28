@@ -1,29 +1,26 @@
 # code-architecture 维护说明
 
-修改工作流、架构选档、参考索引或展示文案前先读本文；运行时规则以 [SKILL.md](../../skills/code-architecture/SKILL.md) 为准，通用要求见 [Skill 通用维护约定](README.md)。
+修改工作流、架构原则、参考索引或展示文案前先读本文；运行时规则以 [SKILL.md](../../skills/code-architecture/SKILL.md) 为准，通用要求见 [Skill 通用维护约定](README.md)。
 
 ## 能力定位
 
 - 自主触发（model-invoked）：面向新建项目、新增独立业务模块、未上线早期重整与存量系统补齐规范/护栏，不设 `disable-model-invocation: true`。
-- 职责范围：覆盖模块与数据所有权边界、两档架构（普通项目 / DDD）、各栈选型与运行期陷阱、精简 `docs/CODING_STANDARDS.md` 与 `AGENTS.md` 指针、标杆垂直切片及带修复提示的自动化护栏。
+- 职责范围：面向 AI-Native 研发提供硬门面模块化垂直切片骨架、数据表所有权隔离、短事务与外部调用边界、高密路由版 `docs/CODING_STANDARDS.md`、`AGENTS.md` 指针、标杆垂直切片及带修复提示的双级机械护栏。
 
 ## 目录职责与单一事实源
 
-| 位置 | 单一事实源职责 |
-| --- | --- |
-| [SKILL.md](../../skills/code-architecture/SKILL.md) | 触发指针、入口分流、5 步闭环、门禁与离线降级 |
-| [references/architecture-principles.md](../../skills/code-architecture/references/architecture-principles.md) | 阶段策略、两档判定与阈值、目录与数据红线、响应/错误协议、规则归属与反过度设计 |
-| [references/ddd-guide.md](../../skills/code-architecture/references/ddd-guide.md) | 界限上下文拆包 4 问、跨模块协作、DDD 四层启用判据、骨架与聚合/调用锚点 |
-| [references/coding-standards-template.md](../../skills/code-architecture/references/coding-standards-template.md) | 目标仓库精简版 `docs/CODING_STANDARDS.md` 模板 |
-| [references/stacks/java.md](../../skills/code-architecture/references/stacks/java.md) | Java / Spring Boot 4 骨架、Gradle/选型与 Jimmer/jOOQ 约束 |
-| [references/stacks/python.md](../../skills/code-architecture/references/stacks/python.md) | Python / FastAPI / CLI 骨架、Pydantic/ErrorCode 与 SQLAlchemy/Alembic 陷阱 |
-| [references/stacks/typescript-frontend.md](../../skills/code-architecture/references/stacks/typescript-frontend.md) | TS 前端 SPA（Vite + React）与全栈（Next.js / TanStack Start）骨架、数据流与登录防环 |
-| [references/stacks/typescript-backend.md](../../skills/code-architecture/references/stacks/typescript-backend.md) | TS / Node 独立后端与 Monorepo 骨架、Hono/Drizzle 选型与 `ErrorCode` 锚点 |
-| [references/guardrails/java.md](../../skills/code-architecture/references/guardrails/java.md) | Spring Modulith 2.0 + ArchUnit 规则、Spotless/Checkstyle/NullAway、迁移校验与探针 |
-| [references/guardrails/python.md](../../skills/code-architecture/references/guardrails/python.md) | `pyproject.toml` 内 `[tool.tach]`、AST 边界单测、Ruff/ty、Alembic 校验与探针 |
-| [references/guardrails/typescript-frontend.md](../../skills/code-architecture/references/guardrails/typescript-frontend.md) | 前端/全栈 Oxc、`dependency-cruiser` 规则（含 `server-only` 与服务端门面）、防假绿陷阱与探针 |
-| [references/guardrails/typescript-backend.md](../../skills/code-architecture/references/guardrails/typescript-backend.md) | 后端 Oxc、`dependency-cruiser` 规则、Drizzle 漂移门禁与探针 |
-| [agents/openai.yaml](../../skills/code-architecture/agents/openai.yaml) | 英文展示文案、`default_prompt` 与 `allow_implicit_invocation: true` |
+| 位置                                                                                                              | 单一事实源职责                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [SKILL.md](../../skills/code-architecture/SKILL.md)                                                               | 触发指针、入口分流、5 步闭环、门禁与离线降级                                                     |
+| [references/architecture-principles.md](../../skills/code-architecture/references/architecture-principles.md)     | 通用工程准则、阶段策略、目录与拆包协作、数据/空间红线、响应与错误协议、短事务与外部调用边界      |
+| [references/coding-standards-template.md](../../skills/code-architecture/references/coding-standards-template.md) | 目标仓库高密路由版 `docs/CODING_STANDARDS.md` 模板                                               |
+| [references/stacks/python.md](../../skills/code-architecture/references/stacks/python.md)                         | Python / FastAPI / CLI 自包含项目根、固定槽位、异步/事务/Alembic 与外部客户端落地方案            |
+| [references/stacks/typescript.md](../../skills/code-architecture/references/stacks/typescript.md)                 | TypeScript 全栈单仓、Monorepo Live Types、前端 SPA 与独立后端落地方案                            |
+| [references/stacks/java.md](../../skills/code-architecture/references/stacks/java.md)                             | Java / Spring Boot 单项目与 Gradle 多模块骨架、零 Lombok 纪律、Jimmer/jOOQ 与 Modulith 事件方案  |
+| [references/guardrails/python.md](../../skills/code-architecture/references/guardrails/python.md)                 | `pyproject.toml` 内 `[tool.tach]` / Ruff / `ty` / Alembic 钩子、AST 边界单测与双级验证探针       |
+| [references/guardrails/typescript.md](../../skills/code-architecture/references/guardrails/typescript.md)         | Oxlint / `tsrs` / Oxfmt、`dependency-cruiser` 统一前后端与全栈隔离规则、防假绿陷阱与双级验证探针 |
+| [references/guardrails/java.md](../../skills/code-architecture/references/guardrails/java.md)                     | Spring Modulith + ArchUnit 规则、Spotless / 包级 `@NullMarked` NullAway、模块化分级测试与探针    |
+| [agents/openai.yaml](../../skills/code-architecture/agents/openai.yaml)                                           | 英文展示文案、`default_prompt` 与 `allow_implicit_invocation: true`                              |
 
 ## 扩展与维护约定
 
@@ -32,11 +29,11 @@
 
 ## 修改与验证
 
-1. 核对 `SKILL.md` frontmatter 未启用 `disable-model-invocation: true`，且 `agents/openai.yaml` 中 `allow_implicit_invocation` 为 `true`。
-2. 运行链接与独立分发边界检查（确认 `skills/code-architecture/` 内全部相对链接存在且不越界）：
+1. 核对 `SKILL.md` frontmatter 未启用 `disable-model-invocation: true`，`agents/openai.yaml` 中 `allow_implicit_invocation` 为 `true` 且全部 UI 文案为英文（`short_description` 25–64 字符）。
+2. 运行链接与独立分发边界检查（确认 `skills/code-architecture/` 内全部相对链接存在且不越界、无外部 `$skill` 依赖引用）：
 
 ```bash
-uv run --no-sync python -c "import pathlib, re; root = pathlib.Path('skills/code-architecture').resolve(); errs = [f'{p} -> {m.group(1)}' for p in root.rglob('*.md') for m in re.finditer(r'\[[^\]]+\]\(([^)]+)\)', re.sub(r'\`[^\`]+\`', '', re.sub(r'^\`{3,}.*?^\`{3,}', '', p.read_text(), flags=re.S|re.M))) if not m.group(1).startswith(('http://','https://','#')) and (not (t := (p.parent / m.group(1).split('#')[0]).resolve()).exists() or not t.is_relative_to(root))]; assert not errs, '\n'.join(errs); print('OK')"
+uv run python -c "import pathlib, re; root = pathlib.Path('skills/code-architecture').resolve(); errs = [f'{p} -> {m.group(1)}' for p in root.rglob('*.md') for m in re.finditer(r'\[[^\]]+\]\(([^)]+)\)', re.sub(r'\`[^\`]+\`', '', re.sub(r'^\`{3,}.*?^\`{3,}', '', p.read_text(), flags=re.S|re.M))) if not m.group(1).startswith(('http://','https://','#')) and (not (t := (p.parent / m.group(1).split('#')[0]).resolve()).exists() or not t.is_relative_to(root))]; assert not errs, '\n'.join(errs); print('OK')"
 ```
 
-3. 运行仓库测试 `uv run --no-sync python -m unittest discover -s tests`，确保全绿。
+3. 运行仓库测试 `uv run python -m unittest discover -s tests` 与格式化校验 `uv run agentctl fmt --check`，确保全绿。
