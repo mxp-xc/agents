@@ -14,7 +14,7 @@
 ## 维护边界
 
 - 仅手动触发：`SKILL.md` 设置 `disable-model-invocation: true`，`agents/openai.yaml` 设置 `allow_implicit_invocation: false`，避免在日常读写文档与代码时被隐式高频触发，同时保持零常驻上下文开销。
-- 与 `clean-cut` 的分工：前者处理交付物换会话、换机器后能否读懂和运行；后者处理交付后有没有残留过渡态、中间产物和旧内容。
+- 与 `clean-cut` 的分工：前者处理交付物换会话、换机器后能否读懂和运行；后者处理交付后有没有残留过渡态、中间产物、旧内容与保姆式/防御式冗余。
 - 独立分发：`skills/self-contained/` 内不引用仓库外层的 `docs/`、`learning/` 或 `AGENTS.md`，也不强依赖其他未随包分发的 `$skill`。
 
 ## 验证方式
