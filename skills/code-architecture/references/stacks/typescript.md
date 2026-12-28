@@ -28,7 +28,7 @@ workspace/
 ├── AGENTS.md                        # 根导航与单命令验证入口
 ├── docs/CODING_STANDARDS.md         # 模块归属、变更落点、硬禁令与验证命令
 ├── package.json                     # workspaces + `catalog:` 核心依赖锁版本 + 根级验证脚本
-├── oxlint.config.ts / .oxfmtrc.json # 根级 Lint 与格式化配置
+├── oxlint.config.ts                 # 根级 Lint 配置（按需配 .oxfmtrc.json）
 ├── apps/
 │   ├── web/                         # 前端宿主（内部见下方客户端半区）
 │   ├── api/                         # 后端宿主（同包多入口优先，内部见下方服务端半区）

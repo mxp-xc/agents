@@ -27,13 +27,12 @@ repo-root/
     │   │       ├── inventory/V<YYYYMMDDHHmm>__init_inventory.sql
     │   │       └── orders/V<YYYYMMDDHHmm>__init_orders.sql
     │   └── java/com/example/app/
-    │       ├── package-info.java                     # @NullMarked
     │       ├── Application.java                      # @SpringBootApplication
     │       ├── workers/                              # [按需] 定时任务 / 消息消费入口（仅调 modules/* 公开 *Api）
     │       ├── cli/                                  # [按需] 命令行运维入口（仅调 modules/* 公开 *Api）
     │       ├── modules/                              # 业务容器：一级子包注册为 Spring Modulith 模块
     │       │   ├── orders/
-    │       │   │   ├── package-info.java             # @NullMarked + @ApplicationModule(allowedDependencies = {"modules.inventory"})
+    │       │   │   ├── package-info.java             # @ApplicationModule(allowedDependencies = {"modules.inventory", "modules.inventory::api"})
     │       │   │   ├── OrderApi.java                 # [public] 跨模块同步门面（无跨模块调用方时不建）
     │       │   │   ├── api/                          # [public, @NamedInterface] 跨模块公开只读 DTO 与过去式 Event record
     │       │   │   └── internal/                     # Modulith 自动对其他模块不可见
@@ -60,7 +59,7 @@ repo-root/
     │       └── utils/                                # 无框架公共（按需）：跨 ≥2 模块纯无状态工具
     └── test/java/com/example/app/
         ├── ModulesDetectionStrategy.java             # 仅将 modules/* 注册为 Modulith 模块
-        ├── ArchitectureRulesTest.java                # @Tag("architecture") 秒级零容器护栏测试
+        ├── ArchitectureRulesTest.java                # @Tag("architecture") + @ArchTag("architecture") 秒级零容器护栏测试
         ├── support/                                  # [按需] TestcontainersConfiguration、共享测试夹具
         └── modules/                                  # 按业务模块镜像组织单测与集成测试
 ```
@@ -84,15 +83,15 @@ repo-root/
 
 ## 二、起手选型、零样板纪律与关键陷阱
 
-| 关注点                  | 默认起点（Default）与硬约束（Must）                                                                                                                                                                                                                                     | 关键陷阱与适配                                                                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 构建与依赖管理          | `[Default]` `Gradle`（Kotlin DSL `build.gradle.kts` + `gradle/libs.versions.toml`）                                                                                                                                                                                     | 统一使用 Version Catalog 管理依赖版本                                                                                                                            |
-| 零隐式魔法编码          | `[Must]` **禁用 Lombok** 与 `1:1 Service/ServiceImpl` 透传接口；DTO、Command、事件与 `@ConfigurationProperties` 全部使用 Java `record`，依赖用显式单一构造器注入                                                                                                        | 源码字面即字节码，消除与 `jimmer-apt` / ErrorProne / NullAway 的注解处理器冲突                                                                                   |
-| Web、并发与 HTTP 客户端 | `[Default]` `spring-boot-starter-webmvc` + `RestClient`（外部第三方 REST 推荐声明式 `@HttpExchange` + `HttpServiceProxyFactory`）+ 虚拟线程（`spring.threads.virtual.enabled=true`）                                                                                    | Web starter 为 `spring-boot-starter-webmvc`；禁用 `RestTemplate`                                                                                                 |
-| 持久层与迁移            | `[Default]` `Flyway`（分模块目录 `db/migration/<module>/` 配 `spring.flyway.locations`）+ 单项目二选一 `Jimmer`（默认）或 `jOOQ`<br>`[Must]` DDL 为唯一 Schema 真理源；读写全部走强类型持久层 DSL；禁 `JdbcClient`/`JdbcTemplate`（ArchUnit 机检）与手写原生 SQL 字符串 | **Flyway 静默跳过**：须显式引入 `spring-boot-starter-flyway` 与方言包（如 `flyway-database-postgresql`）；禁将 jOOQ 生成包标为 `@ApplicationModule(type = OPEN)` |
-| 跨模块异步事件          | `[Default]` `spring-modulith-starter-jdbc` + `@ApplicationModuleListener`（配 `republish-outstanding-events-on-restart=true`）                                                                                                                                          | 借助 `event_publication` 表在事务提交后可靠投递，免手写 Outbox 轮询表                                                                                            |
-| 校验、追踪与鉴权        | `[Must]` Jakarta Bean Validation（`spring-boot-starter-validation`）+ 唯一 `web/handlers/GlobalExceptionHandler`；`security/`（Spring Security）+ `web/filters/TraceFilter` + `observability/`（Micrometer Tracing）                                                    | 禁分模块重复声明 `@ControllerAdvice`；在 `security/` 配置统一 `AuthenticationEntryPoint` 与 `AccessDeniedHandler` 输出 `401`/`403` 同构 `ApiResponse` 错误体     |
-| 响应与错误实现          | `[Must]` `record` 建模 DTO；`ErrorCode` 仅含 `code()` 与 `defaultMessage()`                                                                                                                                                                                             | 请求/响应 `record` 按资源放 `internal/dtos/`；Service 返回纯 View `record`，由 Controller 与 `GlobalExceptionHandler` 统一封装 `types/ApiResponse<T>`            |
+| 关注点                  | 默认起点（Default）与硬约束（Must）                                                                                                                                                                                                                     | 关键陷阱与适配                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 构建与依赖管理          | `[Default]` `Gradle`（Kotlin DSL `build.gradle.kts` + `gradle/libs.versions.toml`）                                                                                                                                                                     | 统一使用 Version Catalog 管理依赖版本                                                                                                                            |
+| 零隐式魔法编码          | `[Must]` **禁用 Lombok** 与 `1:1 Service/ServiceImpl` 透传接口；DTO、Command、事件与 `@ConfigurationProperties` 全部使用 Java `record`，依赖用显式单一构造器注入                                                                                        | 源码字面即字节码，消除与 `jimmer-apt` / ErrorProne / NullAway 的注解处理器冲突                                                                                   |
+| Web、并发与 HTTP 客户端 | `[Default]` `spring-boot-starter-webmvc` + `RestClient`（外部第三方 REST 推荐声明式 `@HttpExchange` + `HttpServiceProxyFactory`）+ 虚拟线程（`spring.threads.virtual.enabled=true`）                                                                    | Web starter 为 `spring-boot-starter-webmvc`；禁用 `RestTemplate`                                                                                                 |
+| 持久层与迁移            | `[Default]` `Flyway`（分模块目录 `db/migration/<module>/` 配 `spring.flyway.locations`）+ 单项目二选一 `Jimmer`（默认）或 `jOOQ`<br>`[Must]` DDL 为唯一 Schema 真理源；读写全部走强类型持久层 DSL；禁 `JdbcClient`/`JdbcTemplate` 与手写原生 SQL 字符串 | **Flyway 静默跳过**：须显式引入 `spring-boot-starter-flyway` 与方言包（如 `flyway-database-postgresql`）；禁将 jOOQ 生成包标为 `@ApplicationModule(type = OPEN)` |
+| 跨模块异步事件          | `[Default]` `spring-modulith-starter-jdbc` + `@ApplicationModuleListener`（配 `republish-outstanding-events-on-restart=true`）                                                                                                                          | 借助 `event_publication` 表在事务提交后可靠投递，免手写 Outbox 轮询表                                                                                            |
+| 校验、追踪与鉴权        | `[Must]` Jakarta Bean Validation（`spring-boot-starter-validation`）+ 唯一 `web/handlers/GlobalExceptionHandler`；`security/`（Spring Security）+ `web/filters/TraceFilter` + `observability/`（Micrometer Tracing）                                    | 禁分模块重复声明 `@ControllerAdvice`；在 `security/` 配置统一 `AuthenticationEntryPoint` 与 `AccessDeniedHandler` 输出 `401`/`403` 同构 `ApiResponse` 错误体     |
+| 响应与错误实现          | `[Must]` `record` 建模 DTO；`ErrorCode` 仅含 `code()` 与 `defaultMessage()`                                                                                                                                                                             | 请求/响应 `record` 按资源放 `internal/dtos/`；Service 返回纯 View `record`，由 Controller 与 `GlobalExceptionHandler` 统一封装 `types/ApiResponse<T>`            |
 
 ## 三、Jimmer / jOOQ 选型与边界约束
 
