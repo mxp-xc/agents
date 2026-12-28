@@ -21,60 +21,60 @@ https://github.com/mukul975/Anthropic-Cybersecurity-Skills
 
 ## 分类速览
 
-| 分类 | 数量 | 主要作用 |
-|---|---:|---|
-| `cloud-security` | 66 | AWS、Azure、GCP 配置、IAM、日志和云取证 |
-| `soc-operations` | 63 | SIEM、告警研判、日志关联和响应 playbook |
-| `threat-hunting` | 58 | 基于假设和行为的威胁狩猎 |
-| `threat-intelligence` | 52 | STIX/TAXII、MISP、OpenCTI 和攻击者画像 |
-| `web-application-security` | 46 | OWASP、注入、认证、授权和业务逻辑 |
-| `network-security` | 43 | 流量、IDS/IPS、防火墙、DNS 和网络分段 |
-| `digital-forensics` | 41 | 磁盘、内存、浏览器、日志和时间线取证 |
-| `identity-access-management` | 40 | AD、Entra ID、Okta、PAM 和权限审计 |
-| `malware-analysis` | 39 | 静态分析、动态分析、逆向、沙箱和 C2 |
-| `red-teaming` | 35 | 对手模拟、AD 攻击、C2 和后渗透 |
-| `container-security` | 33 | Docker、Kubernetes、RBAC、镜像和运行时 |
-| `ot-ics-security` | 29 | SCADA、Modbus、DNP3 和 IEC 62443 |
-| `api-security` | 28 | REST、GraphQL、JWT、OAuth、BOLA 和网关 |
-| `incident-response` | 26 | 分级、证据保全、遏制、清除和恢复 |
-| `vulnerability-management` | 25 | 扫描、CVSS、风险排序和补丁管理 |
-| `penetration-testing` | 23 | 授权的 Web、网络、云和移动端测试 |
-| `devsecops` | 18 | CI/CD、SAST/DAST、IaC、Secret 和签名 |
-| `zero-trust-architecture` | 18 | 身份、设备、微隔离和持续授权 |
-| `endpoint-security` | 17 | EDR、持久化、LOTL 和无文件攻击 |
-| `cryptography` | 16 | TLS、PKI、密钥、签名和后量子迁移 |
-| `phishing-defense` | 16 | SPF/DKIM/DMARC、BEC 和钓鱼响应 |
-| `ai-security` | 14 | Prompt Injection、模型安全、MCP 和 Agent 安全 |
-| `mobile-security` | 13 | Android、iOS、移动 API、MDM 和取证 |
-| `ransomware-defense` | 13 | 前兆检测、遏制、恢复和解密分析 |
-| `compliance-governance` | 10 | NIST、CMMC、HIPAA 和控制审计 |
-| `supply-chain-security` | 8 | SBOM、恶意包、SLSA 和 Sigstore |
-| `threat-detection` | 7 | 检测逻辑、遥测需求和 ATT&CK 映射 |
-| `deception-technology` | 6 | Honeytoken、Honeypot 和 Canary |
-| `hardware-firmware-security` | 6 | UEFI、Secure Boot、TPM 和固件分析 |
-| `blockchain-security` | 2 | 智能合约和区块链应用安全 |
-| `privacy-compliance` | 2 | 隐私法规和个人数据处理 |
-| `wireless-security` | 2 | Wi-Fi 安全评估和防护 |
-| `data-protection` | 1 | 数据分类、加密和 DLP |
-| `purple-team` | 1 | 红蓝协作和检测验证 |
+| 分类                         | 数量 | 主要作用                                      |
+| ---------------------------- | ---: | --------------------------------------------- |
+| `cloud-security`             |   66 | AWS、Azure、GCP 配置、IAM、日志和云取证       |
+| `soc-operations`             |   63 | SIEM、告警研判、日志关联和响应 playbook       |
+| `threat-hunting`             |   58 | 基于假设和行为的威胁狩猎                      |
+| `threat-intelligence`        |   52 | STIX/TAXII、MISP、OpenCTI 和攻击者画像        |
+| `web-application-security`   |   46 | OWASP、注入、认证、授权和业务逻辑             |
+| `network-security`           |   43 | 流量、IDS/IPS、防火墙、DNS 和网络分段         |
+| `digital-forensics`          |   41 | 磁盘、内存、浏览器、日志和时间线取证          |
+| `identity-access-management` |   40 | AD、Entra ID、Okta、PAM 和权限审计            |
+| `malware-analysis`           |   39 | 静态分析、动态分析、逆向、沙箱和 C2           |
+| `red-teaming`                |   35 | 对手模拟、AD 攻击、C2 和后渗透                |
+| `container-security`         |   33 | Docker、Kubernetes、RBAC、镜像和运行时        |
+| `ot-ics-security`            |   29 | SCADA、Modbus、DNP3 和 IEC 62443              |
+| `api-security`               |   28 | REST、GraphQL、JWT、OAuth、BOLA 和网关        |
+| `incident-response`          |   26 | 分级、证据保全、遏制、清除和恢复              |
+| `vulnerability-management`   |   25 | 扫描、CVSS、风险排序和补丁管理                |
+| `penetration-testing`        |   23 | 授权的 Web、网络、云和移动端测试              |
+| `devsecops`                  |   18 | CI/CD、SAST/DAST、IaC、Secret 和签名          |
+| `zero-trust-architecture`    |   18 | 身份、设备、微隔离和持续授权                  |
+| `endpoint-security`          |   17 | EDR、持久化、LOTL 和无文件攻击                |
+| `cryptography`               |   16 | TLS、PKI、密钥、签名和后量子迁移              |
+| `phishing-defense`           |   16 | SPF/DKIM/DMARC、BEC 和钓鱼响应                |
+| `ai-security`                |   14 | Prompt Injection、模型安全、MCP 和 Agent 安全 |
+| `mobile-security`            |   13 | Android、iOS、移动 API、MDM 和取证            |
+| `ransomware-defense`         |   13 | 前兆检测、遏制、恢复和解密分析                |
+| `compliance-governance`      |   10 | NIST、CMMC、HIPAA 和控制审计                  |
+| `supply-chain-security`      |    8 | SBOM、恶意包、SLSA 和 Sigstore                |
+| `threat-detection`           |    7 | 检测逻辑、遥测需求和 ATT&CK 映射              |
+| `deception-technology`       |    6 | Honeytoken、Honeypot 和 Canary                |
+| `hardware-firmware-security` |    6 | UEFI、Secure Boot、TPM 和固件分析             |
+| `blockchain-security`        |    2 | 智能合约和区块链应用安全                      |
+| `privacy-compliance`         |    2 | 隐私法规和个人数据处理                        |
+| `wireless-security`          |    2 | Wi-Fi 安全评估和防护                          |
+| `data-protection`            |    1 | 数据分类、加密和 DLP                          |
+| `purple-team`                |    1 | 红蓝协作和检测验证                            |
 
 ## Web/API 任务地图
 
 不要只按 skill 名称选择，应先判断任务阶段和目标。
 
-| 任务 | 首选 skill | 按需补充 |
-|---|---|---|
-| 综合 Web 测试 | `performing-web-application-penetration-test` | 下面各专项 skill |
-| 外部信息收集 | `conducting-external-reconnaissance-with-osint` | `performing-subdomain-enumeration-with-subfinder` |
-| 基础 Web 扫描 | `performing-web-application-scanning-with-nikto` | 人工验证扫描结果 |
-| API 综合测试 | `conducting-api-security-testing` | `testing-api-security-with-owasp-top-10` |
-| 页面或功能越权 | `testing-for-broken-access-control` | `bypassing-authentication-with-forced-browsing` |
-| IDOR/BOLA | `testing-api-for-broken-object-level-authorization` | `exploiting-idor-vulnerabilities`，仅限测试数据 |
-| 管理功能越权 | `exploiting-broken-function-level-authorization` | 使用不同角色的测试账号 |
-| 登录认证 | `testing-api-authentication-weaknesses` | JWT 或 OAuth 专项 |
-| OAuth | `testing-oauth2-implementation-flaws` | 检查 redirect、state、scope 和 Token 流程 |
-| JWT | `testing-jwt-token-security` | 检查签名、算法、过期和 claim |
-| 业务逻辑 | `testing-for-business-logic-vulnerabilities` | 订单、金额、次数、状态和竞态 |
+| 任务           | 首选 skill                                          | 按需补充                                          |
+| -------------- | --------------------------------------------------- | ------------------------------------------------- |
+| 综合 Web 测试  | `performing-web-application-penetration-test`       | 下面各专项 skill                                  |
+| 外部信息收集   | `conducting-external-reconnaissance-with-osint`     | `performing-subdomain-enumeration-with-subfinder` |
+| 基础 Web 扫描  | `performing-web-application-scanning-with-nikto`    | 人工验证扫描结果                                  |
+| API 综合测试   | `conducting-api-security-testing`                   | `testing-api-security-with-owasp-top-10`          |
+| 页面或功能越权 | `testing-for-broken-access-control`                 | `bypassing-authentication-with-forced-browsing`   |
+| IDOR/BOLA      | `testing-api-for-broken-object-level-authorization` | `exploiting-idor-vulnerabilities`，仅限测试数据   |
+| 管理功能越权   | `exploiting-broken-function-level-authorization`    | 使用不同角色的测试账号                            |
+| 登录认证       | `testing-api-authentication-weaknesses`             | JWT 或 OAuth 专项                                 |
+| OAuth          | `testing-oauth2-implementation-flaws`               | 检查 redirect、state、scope 和 Token 流程         |
+| JWT            | `testing-jwt-token-security`                        | 检查签名、算法、过期和 claim                      |
+| 业务逻辑       | `testing-for-business-logic-vulnerabilities`        | 订单、金额、次数、状态和竞态                      |
 
 ### 起步组合
 
@@ -150,11 +150,11 @@ extracting-credentials-from-memory-dump
 
 ### 2. 建立测试矩阵
 
-| 身份 | 验证目标 |
-|---|---|
-| 未登录用户 | 是否能访问登录后资源 |
-| 普通用户 A | 是否只能访问自己的数据 |
-| 普通用户 B | 是否能访问 A 的测试数据 |
+| 身份           | 验证目标                   |
+| -------------- | -------------------------- |
+| 未登录用户     | 是否能访问登录后资源       |
+| 普通用户 A     | 是否只能访问自己的数据     |
+| 普通用户 B     | 是否能访问 A 的测试数据    |
 | 管理员测试账号 | 管理功能是否有独立权限检查 |
 
 ### 3. 先分析，后执行

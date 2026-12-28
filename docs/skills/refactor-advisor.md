@@ -12,11 +12,11 @@
 
 ## 目录职责
 
-| 位置 | 维护内容 |
-| --- | --- |
-| [SKILL.md](../../skills/refactor-advisor/SKILL.md) | 能力入口、共用规则、领域选择、派发原则、完成标准和检查要求 |
-| [domains/](../../skills/refactor-advisor/domains/) | 可独立选择的检查视角；每个 Markdown 文件是一个领域 |
-| [agents/openai.yaml](../../skills/refactor-advisor/agents/openai.yaml) | 展示名称、简述和默认提示词，与入口能力及权限边界一致 |
+| 位置                                                                   | 维护内容                                                   |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [SKILL.md](../../skills/refactor-advisor/SKILL.md)                     | 能力入口、共用规则、领域选择、派发原则、完成标准和检查要求 |
+| [domains/](../../skills/refactor-advisor/domains/)                     | 可独立选择的检查视角；每个 Markdown 文件是一个领域         |
+| [agents/openai.yaml](../../skills/refactor-advisor/agents/openai.yaml) | 展示名称、简述和默认提示词，与入口能力及权限边界一致       |
 
 正文与展示文案的语言规则见仓库 [AGENTS.md](../../AGENTS.md)，以其为准。保留现有调用策略，除非用户明确要求调整。
 

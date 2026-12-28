@@ -23,14 +23,14 @@
 
 各客户端的全局指令由公共指令 [instructions/shared.md](instructions/shared.md) 加上对应 target 的追加内容组成：
 
-| 客户端 | 全局指令文件 |
-| --- | --- |
-| Antigravity（App、CLI） | `~/.gemini/config/GEMINI.md` |
-| Codex | `~/.codex/AGENTS.md` |
-| Claude Code | `~/.claude/CLAUDE.md` |
-| DeepSeek harness | `~/.dsh/AGENTS.md` |
-| OpenCode | `~/.config/opencode/AGENTS.md` |
-| WorkBuddy | `~/.workbuddy/CODEBUDDY.md`（magpie 改写 `~/.workbuddy/app/app-config.json`） |
+| 客户端                  | 全局指令文件                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| Antigravity（App、CLI） | `~/.gemini/config/GEMINI.md`                                                  |
+| Codex                   | `~/.codex/AGENTS.md`                                                          |
+| Claude Code             | `~/.claude/CLAUDE.md`                                                         |
+| DeepSeek harness        | `~/.dsh/AGENTS.md`                                                            |
+| OpenCode                | `~/.config/opencode/AGENTS.md`                                                |
+| WorkBuddy               | `~/.workbuddy/CODEBUDDY.md`（magpie 改写 `~/.workbuddy/app/app-config.json`） |
 
 修改源文件后，经用户确认再运行 `uv run agentctl instructions sync --magpie`；启动新会话以加载最新指令。
 

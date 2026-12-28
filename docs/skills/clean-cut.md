@@ -4,12 +4,12 @@
 
 ## 目录职责
 
-| 位置 | 职责（单一事实源） |
-| --- | --- |
-| [SKILL.md](../../skills/clean-cut/SKILL.md) | 触发配置、终态视角准则、三步流程、完成标准与分支参考指针 |
-| [references/code-and-data.md](../../skills/clean-cut/references/code-and-data.md) | 代码、测试、迁移脚本、文档与存量数据切换的过渡态清理细则 |
-| [references/environment.md](../../skills/clean-cut/references/environment.md) | 本机（macOS）与 Linux 服务器卸载、下线、配置撤销与残留检索位置 |
-| [agents/openai.yaml](../../skills/clean-cut/agents/openai.yaml) | 英文 UI 文案与 `allow_implicit_invocation: false` |
+| 位置                                                                              | 职责（单一事实源）                                             |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [SKILL.md](../../skills/clean-cut/SKILL.md)                                       | 触发配置、终态视角准则、三步流程、完成标准与分支参考指针       |
+| [references/code-and-data.md](../../skills/clean-cut/references/code-and-data.md) | 代码、测试、迁移脚本、文档与存量数据切换的过渡态清理细则       |
+| [references/environment.md](../../skills/clean-cut/references/environment.md)     | 本机（macOS）与 Linux 服务器卸载、下线、配置撤销与残留检索位置 |
+| [agents/openai.yaml](../../skills/clean-cut/agents/openai.yaml)                   | 英文 UI 文案与 `allow_implicit_invocation: false`              |
 
 ## 维护边界
 

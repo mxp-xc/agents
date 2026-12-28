@@ -6,13 +6,13 @@
 
 ## 文件归属
 
-| 位置 | 用途 |
-| --- | --- |
-| [skills/orchestrate-development/](../../skills/orchestrate-development/) | 正式执行与分发版本 |
-| [temp/orchestrate-development/](../../temp/orchestrate-development/) | 保留的工作草案，供后续试改与审阅 |
-| [references/workspaces.md](../../skills/orchestrate-development/references/workspaces.md) | 工作区、整合和清理的补充约定 |
-| [references/examples.md](../../skills/orchestrate-development/references/examples.md) | 按需读取的情境示例 |
-| [agents/openai.yaml](../../skills/orchestrate-development/agents/openai.yaml) | 英文展示文案及显式调用策略 |
+| 位置                                                                                      | 用途                             |
+| ----------------------------------------------------------------------------------------- | -------------------------------- |
+| [skills/orchestrate-development/](../../skills/orchestrate-development/)                  | 正式执行与分发版本               |
+| [temp/orchestrate-development/](../../temp/orchestrate-development/)                      | 保留的工作草案，供后续试改与审阅 |
+| [references/workspaces.md](../../skills/orchestrate-development/references/workspaces.md) | 工作区、整合和清理的补充约定     |
+| [references/examples.md](../../skills/orchestrate-development/references/examples.md)     | 按需读取的情境示例               |
+| [agents/openai.yaml](../../skills/orchestrate-development/agents/openai.yaml)             | 英文展示文案及显式调用策略       |
 
 草案更新经检查后，再同步到正式目录。正式版本不依赖 `temp/`，也不回链维护文档。当前客户端已有的目录链接可发现正式版本，不从 `temp/` 加载执行规则。
 

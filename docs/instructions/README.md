@@ -36,6 +36,7 @@ WorkBuddy 桌面端通过内置 CodeBuddy CLI 读取 `~/.workbuddy/CODEBUDDY.md`
 **默认方式**：每个 target 的完整指令整份写入其全局指令文件，文件中其他内容会被覆盖。不依赖任何扩展。
 
 **`--magpie`**（magpie 扩展，当前正式环境使用，magpie 中已开启 claude、agy、codex、opencode、dsh、workbuddy）：
+
 - 公共指令写入 `<Library>/instructions.md`，每个 target 的追加内容写入 `<Library>/instructions/<id>.md`；target 没有追加内容时删除该文件。
 - 写入后执行 `magpie library sync`，由 magpie 把"公共指令 + 追加内容"写进各 agent 文件末尾的 `<!-- magpie:begin -->` 到 `<!-- magpie:end -->` 块中。只在有文件变化时执行；`--test` 和 `--dry-run` 不执行。
 - magpie 命令先从 `PATH` 查找，找不到时使用 `/Applications/magpie.app/Contents/MacOS/magpie`。

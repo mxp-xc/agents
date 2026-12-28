@@ -10,12 +10,12 @@ disable-model-invocation: true
 
 ## 边界与护栏
 
-| 维度 | 约定 |
-| --- | --- |
-| 输入 | 目标代码仓；可选：仓库外文档、用户本轮明确授权的只读运行期工具，或离线 DDL、日志摘要 |
-| 输出 | `<target-repo>/docs/atlas/sources/`（Markdown 事实档案）、`<target-repo>/docs/atlas/*.html`（离线 HTML 展示文档）与对话交付摘要 |
-| 写入范围 | 只写 `<target-repo>/docs/atlas/`，不改动其他文件，不执行 `git add` 或 `commit` |
-| 安全边界 | **连接远端主机或数据库前先取得用户本轮明确授权；不读取 `.env` 或凭据文件来自行建连；不将凭据和未脱敏的个人或业务敏感数据写入档案** |
+| 维度          | 约定                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 输入          | 目标代码仓；可选：仓库外文档、用户本轮明确授权的只读运行期工具，或离线 DDL、日志摘要                                                   |
+| 输出          | `<target-repo>/docs/atlas/sources/`（Markdown 事实档案）、`<target-repo>/docs/atlas/*.html`（离线 HTML 展示文档）与对话交付摘要        |
+| 写入范围      | 只写 `<target-repo>/docs/atlas/`，不改动其他文件，不执行 `git add` 或 `commit`                                                         |
+| 安全边界      | **连接远端主机或数据库前先取得用户本轮明确授权；不读取 `.env` 或凭据文件来自行建连；不将凭据和未脱敏的个人或业务敏感数据写入档案**     |
 | HTML 访问规则 | 查历史基线或做增量更新时只读 `sources/` 下的 Markdown；HTML 文件只用 `grep`、`wc`、`tail` 等轻量命令检查结构与链接，不把全文读入上下文 |
 
 ## 阶段 0：本地盘点与本轮确认
@@ -37,6 +37,7 @@ disable-model-invocation: true
 ## 执行流程
 
 ### 1. 构建全景骨架与目录规划（Layer 1）
+
 - 记录当前 Git commit（非 Git 仓记 `no-git`），读取 [references/perspectives.md](references/perspectives.md)。获授权访问运行期环境时，同步读取 [references/evidence-sources.md](references/evidence-sources.md)。
 - 基于仓库文档、顶层目录、路由与服务注册表和 Git 热点，梳理全局技术栈、运行入口与业务层级目录，写入 `<target-repo>/docs/atlas/sources/index.md`（含本轮确认的无敏 `evidence_sources`；指定特性模式跳过顶层全景，直接锁定该特性目录）。
 - 作用域与增量范围：
@@ -48,6 +49,7 @@ disable-model-invocation: true
 - 完成标准：`sources/index.md` 已写入目录规划与本轮待展开清单（指定特性模式已锁定目标目录）。
 
 ### 2. 按特性纵向扇出并落盘 Markdown（Layer 2 & Layer 3）
+
 - 为每个待展开特性独立派发 1 个子 Agent，执行按平台能力自动降级：
   - 优先派发可写文件的子 Agent，直接落盘各自特性目录的 `.md`；
   - 平台仅支持只读子 Agent 时，子 Agent 返回 Markdown 正文，由主 Agent 落盘；
@@ -62,12 +64,14 @@ disable-model-invocation: true
 - 完成标准：待展开目录的 Markdown 均已落盘，能力、外部集成与流程节点均带状态标注与 `relative/path:line` 锚点，无凭据、无未脱敏的个人或业务敏感数据。
 
 ### 3. 跨模块核对与全景收口
+
 - 主 Agent 读取各特性返回的精简摘要，消解跨特性口径冲突、共享表读写冲突与隐蔽耦合。
 - 若摘要包含待补查的运行期 SQL 或日志疑点，主 Agent 统一只读核验后，将核实结论回写对应特性文档与顶层 `index.md`。
 - 定稿 `<target-repo>/docs/atlas/sources/index.md`。
 - 完成标准：`index.md` 中每个已展开项都链接到存在的文件，未展开项只出现在目录表。
 
 ### 4. 新开上下文生成离线 HTML
+
 - 读取 [references/presentation.md](references/presentation.md)，按其中分页规则确定输出页面列表，先把视觉 Token、页面清单和各页 `#id` 锚点写入 `sources/index.md` frontmatter 的 `presentation:` 字段。
 - 为每个目标页面派发新开上下文的呈现子 Agent（不支持子 Agent 时由主线程承接），要求只读 `references/presentation.md` 与对应目录的 Markdown 档案，按 `presentation:` 契约输出单文件离线 HTML 到 `<target-repo>/docs/atlas/`。
 - 若页面清单相对上次有增删，按最新契约重新生成全部页面，保持侧栏导航一致。
@@ -75,10 +79,12 @@ disable-model-invocation: true
 - 完成标准：全部目标 HTML 校验通过，且 `git status --porcelain -- . ':!docs/atlas'` 输出为空。
 
 ### 5. 交付摘要
+
 - 输出项目或特性一句话定位、覆盖进度（已展开目录与待展开清单）、Top 3 至 5 个高危雷区或文档偏差、保留的人工修改清单（若有），以及 Markdown 档案与 HTML 的绝对路径。
 - 提醒产物未纳入 Git 暂存，下次调用可基于 `sources/` 增量刷新。
 
 ## 异常与降级
+
 - 静态分析盲区（反射、动态路由、外部闭源）：对应节点标 `unconfirmed` 并注明原因。
 - 运行期工具不可达或权限受限：记录受限范围，回退到静态代码与本地 Git 热点，不越权绕过。
 - 目标仓不可写或不希望落盘工作区：将 Markdown 与 HTML 输出至系统临时目录，并在交付摘要中注明本次不支持增量。

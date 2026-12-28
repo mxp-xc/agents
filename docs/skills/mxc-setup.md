@@ -4,12 +4,12 @@
 
 ## 目录职责
 
-| 位置 | 职责（单一事实源） |
-| --- | --- |
-| [SKILL.md](../../skills/mxc-setup/SKILL.md) | 仅手动触发配置、公共盘点、模块注册表、模块间衔接与收尾 |
-| [references/local-agents-rules.md](../../skills/mxc-setup/references/local-agents-rules.md) | `local-agents-rules` 模块：忽略规则、`AGENTS.local.md` 与 `AGENTS.md` 入口及完成标准 |
-| [references/worktree-cli.md](../../skills/mxc-setup/references/worktree-cli.md) | `worktree-cli` 模块：新建 worktree 时自动装依赖、拷贝/链接环境变量与本地文件的核心目标与验证要求 |
-| [agents/openai.yaml](../../skills/mxc-setup/agents/openai.yaml) | 英文 UI 文案与 `allow_implicit_invocation: false` |
+| 位置                                                                                        | 职责（单一事实源）                                                                               |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [SKILL.md](../../skills/mxc-setup/SKILL.md)                                                 | 仅手动触发配置、公共盘点、模块注册表、模块间衔接与收尾                                           |
+| [references/local-agents-rules.md](../../skills/mxc-setup/references/local-agents-rules.md) | `local-agents-rules` 模块：忽略规则、`AGENTS.local.md` 与 `AGENTS.md` 入口及完成标准             |
+| [references/worktree-cli.md](../../skills/mxc-setup/references/worktree-cli.md)             | `worktree-cli` 模块：新建 worktree 时自动装依赖、拷贝/链接环境变量与本地文件的核心目标与验证要求 |
+| [agents/openai.yaml](../../skills/mxc-setup/agents/openai.yaml)                             | 英文 UI 文案与 `allow_implicit_invocation: false`                                                |
 
 ## 扩展约定
 

@@ -20,10 +20,12 @@ class InstructionsTest(unittest.TestCase):
         self.shared = self.root / "instructions" / "shared.md"
         self.shared.write_text("# 公共\n\n公共规则\n", encoding="utf-8")
         (self.config / "codex.toml").write_text(
-            '[agentctl.target]\nvalue = "out/codex.md"\n\n[instructions]\nappend = \'\'\'\n\nCodex 专属\n\n\'\'\'\n',
+            "[agentctl.target]\nvalue = \"out/codex.md\"\n\n[instructions]\nappend = '''\n\nCodex 专属\n\n'''\n",
             encoding="utf-8",
         )
-        (self.config / "claude.toml").write_text('[agentctl.target]\nvalue = "out/claude.md"\n', encoding="utf-8")
+        (self.config / "claude.toml").write_text(
+            '[agentctl.target]\nvalue = "out/claude.md"\n', encoding="utf-8"
+        )
         self.runner = CliRunner()
 
     def run_cli(self, *args):
@@ -48,16 +50,22 @@ class InstructionsTest(unittest.TestCase):
 
     def test_target_without_append_gets_shared_only(self):
         self.assertEqual(self.run_cli("sync", "claude").exit_code, 0)
-        self.assertEqual((self.root / "out" / "claude.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n")
+        self.assertEqual(
+            (self.root / "out" / "claude.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n"
+        )
 
     def test_braces_are_plain_text(self):
         self.shared.write_text("{{ github.tools }}\n{% if x %}\n", encoding="utf-8")
         self.assertEqual(self.run_cli("sync", "claude").exit_code, 0)
-        self.assertEqual((self.root / "out" / "claude.md").read_text(encoding="utf-8"), "{{ github.tools }}\n{% if x %}\n")
+        self.assertEqual(
+            (self.root / "out" / "claude.md").read_text(encoding="utf-8"),
+            "{{ github.tools }}\n{% if x %}\n",
+        )
 
     def test_placeholder_tables_rejected(self):
         (self.config / "codex.toml").write_text(
-            '[agentctl.target]\nvalue = "out/codex.md"\n[github.tools]\nvalue = "x"\n', encoding="utf-8"
+            '[agentctl.target]\nvalue = "out/codex.md"\n[github.tools]\nvalue = "x"\n',
+            encoding="utf-8",
         )
         result = self.run_cli("sync")
         self.assertEqual(result.exit_code, 2)
@@ -110,7 +118,9 @@ class InstructionsTest(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(self.run_cli("sync", "claude").exit_code, 0)
-        self.assertEqual((self.root / "out" / "claude.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n")
+        self.assertEqual(
+            (self.root / "out" / "claude.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n"
+        )
 
     def test_generated_state_protects_manual_edits(self):
         self.assertEqual(self.run_cli("sync", "codex").exit_code, 0)
@@ -168,15 +178,20 @@ class InstructionsTest(unittest.TestCase):
         self.assertEqual(original.read_text(), "原始内容")
 
     def test_duplicate_paths_and_missing_directory(self):
-        (self.config / "claude.toml").write_text('[agentctl.target]\nvalue = "out/codex.md"\n', encoding="utf-8")
+        (self.config / "claude.toml").write_text(
+            '[agentctl.target]\nvalue = "out/codex.md"\n', encoding="utf-8"
+        )
         self.assertIn("冲突", self.run_cli("sync").output)
-        (self.config / "claude.toml").write_text('[agentctl.target]\nvalue = "missing/file.md"\n', encoding="utf-8")
+        (self.config / "claude.toml").write_text(
+            '[agentctl.target]\nvalue = "missing/file.md"\n', encoding="utf-8"
+        )
         self.assertIn("目录不存在", self.run_cli("sync").output)
 
     def test_write_failure_reports_partial_success(self):
         from commands import instructions
 
         actual = instructions.write
+
         def fail_second(item, force):
             if item.name == "codex":
                 raise instructions.InstructionError("模拟写入失败")
@@ -200,7 +215,10 @@ class InstructionsTest(unittest.TestCase):
         test_dir.mkdir()
         config = self.config / "codex.toml"
         config.write_text(
-            config.read_text().replace('value = "out/codex.md"', 'value = "out/codex.md"\ntest_value = "test-output/codex.md"'),
+            config.read_text().replace(
+                'value = "out/codex.md"',
+                'value = "out/codex.md"\ntest_value = "test-output/codex.md"',
+            ),
             encoding="utf-8",
         )
         result = self.run_cli("sync", "codex", "--test")
@@ -216,7 +234,10 @@ class InstructionsTest(unittest.TestCase):
     def test_test_value_parent_created_only_when_writing(self):
         config = self.config / "codex.toml"
         config.write_text(
-            config.read_text().replace('value = "out/codex.md"', 'value = "out/codex.md"\ntest_value = "new/nested/codex.md"'),
+            config.read_text().replace(
+                'value = "out/codex.md"',
+                'value = "out/codex.md"\ntest_value = "new/nested/codex.md"',
+            ),
             encoding="utf-8",
         )
         self.assertEqual(self.run_cli("sync", "codex", "--test", "--dry-run").exit_code, 0)
@@ -230,22 +251,31 @@ class InstructionsTest(unittest.TestCase):
         refs.mkdir(parents=True)
         (refs / "coding.md").write_text("# 编码规范\n", encoding="utf-8")
         (self.root / "instructions" / "config.toml").write_text(
-            '[agentctl.config-dir]\nvalue = "shared/mxc"\ntest_value = "test-mxc"\n', encoding="utf-8"
+            '[agentctl.config-dir]\nvalue = "shared/mxc"\ntest_value = "test-mxc"\n',
+            encoding="utf-8",
         )
         config = self.config / "codex.toml"
         config.write_text(
-            config.read_text().replace('value = "out/codex.md"', 'value = "out/codex.md"\ntest_value = "test-out/codex.md"'),
+            config.read_text().replace(
+                'value = "out/codex.md"', 'value = "out/codex.md"\ntest_value = "test-out/codex.md"'
+            ),
             encoding="utf-8",
         )
         self.assertEqual(self.run_cli("sync", "codex", "--dry-run").exit_code, 0)
         self.assertFalse((self.root / "shared").exists())
         result = self.run_cli("sync", "codex")
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertEqual((self.root / "shared" / "mxc" / "references" / "coding.md").read_text(encoding="utf-8"), "# 编码规范\n")
+        self.assertEqual(
+            (self.root / "shared" / "mxc" / "references" / "coding.md").read_text(encoding="utf-8"),
+            "# 编码规范\n",
+        )
         self.assertEqual(self.run_cli("check", "codex").exit_code, 0)
         result = self.run_cli("sync", "codex", "--test")
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertEqual((self.root / "test-mxc" / "references" / "coding.md").read_text(encoding="utf-8"), "# 编码规范\n")
+        self.assertEqual(
+            (self.root / "test-mxc" / "references" / "coding.md").read_text(encoding="utf-8"),
+            "# 编码规范\n",
+        )
         self.assertEqual(self.run_cli("check", "codex", "--test").exit_code, 0)
 
     def test_config_dir_missing_config_or_test_value(self):
@@ -255,10 +285,14 @@ class InstructionsTest(unittest.TestCase):
         result = self.run_cli("sync", "codex")
         self.assertEqual(result.exit_code, 2)
         self.assertIn("未配置 [agentctl.config-dir]", result.output)
-        (self.root / "instructions" / "config.toml").write_text('[agentctl.config-dir]\nvalue = "shared/mxc"\n', encoding="utf-8")
+        (self.root / "instructions" / "config.toml").write_text(
+            '[agentctl.config-dir]\nvalue = "shared/mxc"\n', encoding="utf-8"
+        )
         config = self.config / "codex.toml"
         config.write_text(
-            config.read_text().replace('value = "out/codex.md"', 'value = "out/codex.md"\ntest_value = "test-out/codex.md"'),
+            config.read_text().replace(
+                'value = "out/codex.md"', 'value = "out/codex.md"\ntest_value = "test-out/codex.md"'
+            ),
             encoding="utf-8",
         )
         result = self.run_cli("sync", "codex", "--test")
@@ -266,7 +300,9 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("缺少测试路径", result.output)
 
     def test_unknown_control_key_rejected(self):
-        (self.root / "instructions" / "config.toml").write_text('[agentctl.unknown]\nvalue = "x"\n', encoding="utf-8")
+        (self.root / "instructions" / "config.toml").write_text(
+            '[agentctl.unknown]\nvalue = "x"\n', encoding="utf-8"
+        )
         result = self.run_cli("sync", "codex")
         self.assertEqual(result.exit_code, 2)
         self.assertIn("未知配置: unknown", result.output)
@@ -276,8 +312,12 @@ class InstructionsTest(unittest.TestCase):
         result = self.run_cli("sync", "--test", "--magpie")
         self.assertEqual(result.exit_code, 0, result.output)
         library = self.root / "test-magpie"
-        self.assertEqual((library / "instructions.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n")
-        self.assertEqual((library / "instructions" / "codex.md").read_text(encoding="utf-8"), "Codex 专属\n")
+        self.assertEqual(
+            (library / "instructions.md").read_text(encoding="utf-8"), "# 公共\n\n公共规则\n"
+        )
+        self.assertEqual(
+            (library / "instructions" / "codex.md").read_text(encoding="utf-8"), "Codex 专属\n"
+        )
         self.assertFalse((library / "instructions" / "claude.md").exists())
         self.assertTrue((self.root / "test-state" / "magpie" / "instructions.md").is_file())
         self.assertFalse(any(p.name.startswith(".") for p in library.rglob("*")))
@@ -326,11 +366,16 @@ class InstructionsTest(unittest.TestCase):
 
         library = self.root / "magpie" / "library"
         library.mkdir(parents=True)
-        (library.parent / "library.json").write_text(json.dumps({"instructions": {"agents": ["claude"]}}), encoding="utf-8")
+        (library.parent / "library.json").write_text(
+            json.dumps({"instructions": {"agents": ["claude"]}}), encoding="utf-8"
+        )
         self.write_magpie_defaults()
         calls = []
-        with patch.object(instructions, "find_magpie", return_value=Path("/bin/magpie")), patch.object(
-            instructions, "run_magpie_sync", side_effect=lambda binary: calls.append(binary)
+        with (
+            patch.object(instructions, "find_magpie", return_value=Path("/bin/magpie")),
+            patch.object(
+                instructions, "run_magpie_sync", side_effect=lambda binary: calls.append(binary)
+            ),
         ):
             result = self.run_cli("sync", "--magpie")
             self.assertEqual(result.exit_code, 0, result.output)

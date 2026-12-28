@@ -117,7 +117,11 @@ def split_controls(
     """取出 [agentctl.*] 控制配置；配置文件不允许出现未声明的表或字段。"""
     section = data.pop(CONTROL_SECTION, None)
     if data:
-        allowed = f"[{CONTROL_SECTION}.*]" if extra_sections is None else f"[{CONTROL_SECTION}.*] 和 {extra_sections}"
+        allowed = (
+            f"[{CONTROL_SECTION}.*]"
+            if extra_sections is None
+            else f"[{CONTROL_SECTION}.*] 和 {extra_sections}"
+        )
         raise InstructionError(f"{source}: 只支持 {allowed} 配置: {', '.join(sorted(data))}")
     if section is None:
         if required_key is not None:
@@ -127,7 +131,9 @@ def split_controls(
         raise InstructionError(f"{source}: [{CONTROL_SECTION}] 必须是表")
     unknown = set(section) - allowed_keys
     if unknown:
-        raise InstructionError(f"{source}: [{CONTROL_SECTION}] 包含未知配置: {', '.join(sorted(unknown))}")
+        raise InstructionError(
+            f"{source}: [{CONTROL_SECTION}] 包含未知配置: {', '.join(sorted(unknown))}"
+        )
     if required_key is not None and required_key not in section:
         raise InstructionError(f"{source}: 缺少 [{CONTROL_SECTION}.{required_key}] 配置")
     return section
@@ -150,7 +156,9 @@ def parse_target(source: Path) -> tuple[dict[str, object], str]:
         raise InstructionError(f"{source}: [{INSTRUCTIONS_SECTION}] 必须是表")
     unknown = set(raw_instructions) - {APPEND_KEY}
     if unknown:
-        raise InstructionError(f"{source}: [{INSTRUCTIONS_SECTION}] 包含未知配置: {', '.join(sorted(unknown))}")
+        raise InstructionError(
+            f"{source}: [{INSTRUCTIONS_SECTION}] 包含未知配置: {', '.join(sorted(unknown))}"
+        )
     append = raw_instructions.get(APPEND_KEY, "")
     if not isinstance(append, str):
         raise InstructionError(f"{source}: [{INSTRUCTIONS_SECTION}].{APPEND_KEY} 必须是字符串")
@@ -166,8 +174,12 @@ def validate_path_setting(config: object, source: Path, key: str, test: bool) ->
         or not isinstance(config.get("value"), str)
         or not config["value"]
     ):
-        raise InstructionError(f"{source}: [{full_name}] 必须包含非空字符串 value，且仅允许配置 value 和 test_value")
-    if "test_value" in config and (not isinstance(config["test_value"], str) or not config["test_value"]):
+        raise InstructionError(
+            f"{source}: [{full_name}] 必须包含非空字符串 value，且仅允许配置 value 和 test_value"
+        )
+    if "test_value" in config and (
+        not isinstance(config["test_value"], str) or not config["test_value"]
+    ):
         raise InstructionError(f"{source}: [{full_name}].test_value 必须是非空字符串")
     if test and "test_value" not in config:
         raise InstructionError(f"{source}: [{full_name}] 缺少测试路径 test_value")
@@ -207,7 +219,11 @@ def build_plan(
     magpie: bool = False,
 ) -> Plan:
     """执行路径冲突与覆盖保护预检，构建单个写入计划。"""
-    if text is not None and not output.parent.is_dir() and (not ensure_parent or output.parent.exists()):
+    if (
+        text is not None
+        and not output.parent.is_dir()
+        and (not ensure_parent or output.parent.exists())
+    ):
         raise InstructionError(f"{name}: 目标目录不存在: {output.parent}")
     target_canonical = canonical(output)
     state_canonical = canonical(state)
@@ -218,23 +234,42 @@ def build_plan(
     if output.exists() and not output.is_file() and not symlink:
         raise InstructionError(f"{name}: 目标不是普通文件: {output}")
     previous = read(output) if output.exists() and not symlink else None
-    if writing and not force and (state.is_symlink() or (
-        state.exists() and (not state.is_file() or not read(state).startswith(MARKER + "\n"))
-    )):
+    if (
+        writing
+        and not force
+        and (
+            state.is_symlink()
+            or (
+                state.exists()
+                and (not state.is_file() or not read(state).startswith(MARKER + "\n"))
+            )
+        )
+    ):
         raise InstructionError(f"{name}: 拒绝覆盖已有记录文件: {state}；需要显式 --force")
-    if writing and not force and (symlink or (previous is not None and previous != text and not is_generated(previous, state))):
+    if (
+        writing
+        and not force
+        and (
+            symlink
+            or (previous is not None and previous != text and not is_generated(previous, state))
+        )
+    ):
         raise InstructionError(f"{name}: 拒绝覆盖手写文件或软链接: {output}；需要显式 --force")
     return Plan(name, output, text, previous, symlink, state, ensure_parent, magpie)
 
 
-def plan(root: Path, targets: list[str], force: bool, writing: bool, test: bool, magpie: bool) -> tuple[list[Plan], MagpieContext | None]:
+def plan(
+    root: Path, targets: list[str], force: bool, writing: bool, test: bool, magpie: bool
+) -> tuple[list[Plan], MagpieContext | None]:
     folder = root / "instructions"
     agents_dir = folder / "agents"
     shared_path = folder / SHARED_FILE
     config_path = folder / CONFIG_FILE
     config_source_dir = folder / CONFIG_SOURCE_DIR
     shared = read(shared_path)
-    global_controls = split_controls(load(config_path) if config_path.exists() else {}, config_path, GLOBAL_CONTROL_KEYS)
+    global_controls = split_controls(
+        load(config_path) if config_path.exists() else {}, config_path, GLOBAL_CONTROL_KEYS
+    )
     configs = {p.stem: p for p in agents_dir.glob("*.toml")}
     legacy_markdown = sorted(p.name for p in agents_dir.glob("*.md"))
     if not configs:
@@ -251,15 +286,25 @@ def plan(root: Path, targets: list[str], force: bool, writing: bool, test: bool,
     if missing_names:
         raise InstructionError(f"未知 target: {', '.join(sorted(missing_names))}")
 
-    config_files = sorted(
-        p for p in config_source_dir.rglob("*")
-        if p.is_file() and not any(part.startswith(".") for part in p.relative_to(config_source_dir).parts)
-    ) if config_source_dir.is_dir() else []
+    config_files = (
+        sorted(
+            p
+            for p in config_source_dir.rglob("*")
+            if p.is_file()
+            and not any(part.startswith(".") for part in p.relative_to(config_source_dir).parts)
+        )
+        if config_source_dir.is_dir()
+        else []
+    )
     config_dir_raw: str | None = None
     if CONFIG_DIR_KEY in global_controls:
-        config_dir_raw = validate_path_setting(global_controls[CONFIG_DIR_KEY], config_path, CONFIG_DIR_KEY, test)
+        config_dir_raw = validate_path_setting(
+            global_controls[CONFIG_DIR_KEY], config_path, CONFIG_DIR_KEY, test
+        )
     elif config_files:
-        raise InstructionError(f"存在配置文件但 {config_path} 未配置 [{CONTROL_SECTION}.{CONFIG_DIR_KEY}]")
+        raise InstructionError(
+            f"存在配置文件但 {config_path} 未配置 [{CONTROL_SECTION}.{CONFIG_DIR_KEY}]"
+        )
 
     inputs = {p.resolve() for p in (shared_path, config_path, *configs.values(), *config_files)}
     paths: set[Path] = set()
@@ -269,13 +314,38 @@ def plan(root: Path, targets: list[str], force: bool, writing: bool, test: bool,
     if magpie:
         for key in (MAGPIE_KEY, STATE_DIR_KEY):
             if key not in global_controls:
-                raise InstructionError(f"{config_path}: --magpie 需要配置 [{CONTROL_SECTION}.{key}]")
-        library = resolve(root, validate_path_setting(global_controls[MAGPIE_KEY], config_path, MAGPIE_KEY, test))
-        state_root = resolve(root, validate_path_setting(global_controls[STATE_DIR_KEY], config_path, STATE_DIR_KEY, test)) / MAGPIE_KEY
+                raise InstructionError(
+                    f"{config_path}: --magpie 需要配置 [{CONTROL_SECTION}.{key}]"
+                )
+        library = resolve(
+            root, validate_path_setting(global_controls[MAGPIE_KEY], config_path, MAGPIE_KEY, test)
+        )
+        state_root = (
+            resolve(
+                root,
+                validate_path_setting(
+                    global_controls[STATE_DIR_KEY], config_path, STATE_DIR_KEY, test
+                ),
+            )
+            / MAGPIE_KEY
+        )
         if not test and not library.is_dir():
             raise InstructionError(f"未找到 magpie Library 目录: {library}")
         shared_rel = Path("instructions.md")
-        plans.append(build_plan("magpie:shared", library / shared_rel, compose(shared, None), state_root / shared_rel, test, force, writing, inputs, paths, True))
+        plans.append(
+            build_plan(
+                "magpie:shared",
+                library / shared_rel,
+                compose(shared, None),
+                state_root / shared_rel,
+                test,
+                force,
+                writing,
+                inputs,
+                paths,
+                True,
+            )
+        )
         ids: list[str] = []
         for name in names:
             controls, append = parse_target(configs[name])
@@ -283,30 +353,63 @@ def plan(root: Path, targets: list[str], force: bool, writing: bool, test: bool,
             append_text = append.strip()
             rel = Path("instructions") / f"{agent}.md"
             text = append_text + "\n" if append_text else None
-            plans.append(build_plan(f"magpie:{name}", library / rel, text, state_root / rel, True, force, writing, inputs, paths, True))
+            plans.append(
+                build_plan(
+                    f"magpie:{name}",
+                    library / rel,
+                    text,
+                    state_root / rel,
+                    True,
+                    force,
+                    writing,
+                    inputs,
+                    paths,
+                    True,
+                )
+            )
             ids.append(agent)
         context = MagpieContext(library, ids, test)
     else:
         for name in names:
             controls, append = parse_target(configs[name])
             magpie_id(controls, configs[name], name)
-            output = resolve(root, validate_path_setting(controls[TARGET_KEY], configs[name], TARGET_KEY, test))
+            output = resolve(
+                root, validate_path_setting(controls[TARGET_KEY], configs[name], TARGET_KEY, test)
+            )
             text = compose(shared, append)
-            plans.append(build_plan(name, output, text, state_beside(output), test, force, writing, inputs, paths))
+            plans.append(
+                build_plan(
+                    name, output, text, state_beside(output), test, force, writing, inputs, paths
+                )
+            )
 
     if config_dir_raw is not None:
         config_output_root = resolve(root, config_dir_raw)
         for source in config_files:
             rel = source.relative_to(config_source_dir)
             output = config_output_root / rel
-            plans.append(build_plan(f"{CONFIG_SOURCE_DIR}:{rel.as_posix()}", output, read(source), state_beside(output), True, force, writing, inputs, paths))
+            plans.append(
+                build_plan(
+                    f"{CONFIG_SOURCE_DIR}:{rel.as_posix()}",
+                    output,
+                    read(source),
+                    state_beside(output),
+                    True,
+                    force,
+                    writing,
+                    inputs,
+                    paths,
+                )
+            )
     return plans, context
 
 
 def write_atomic(path: Path, data: str) -> None:
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, prefix=f".{path.name}.", delete=False) as handle:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=path.parent, prefix=f".{path.name}.", delete=False
+        ) as handle:
             temporary = Path(handle.name)
             handle.write(data.encode("utf-8"))
             handle.flush()
@@ -331,13 +434,24 @@ def write(item: Plan, force: bool) -> bool:
         previous = read(item.path) if item.path.exists() and not symlink else None
         if symlink != item.symlink or previous != item.previous:
             raise InstructionError(f"目标在预检后发生变化: {item.path}")
-        if not force and (symlink or (previous is not None and previous != item.text and not is_generated(previous, item.state))):
+        if not force and (
+            symlink
+            or (
+                previous is not None
+                and previous != item.text
+                and not is_generated(previous, item.state)
+            )
+        ):
             raise InstructionError(f"拒绝覆盖手写文件或软链接: {item.path}")
         if not symlink and previous == item.text:
             return False
-        if not force and (item.state.is_symlink() or (
-            item.state.exists() and (not item.state.is_file() or not read(item.state).startswith(MARKER + "\n"))
-        )):
+        if not force and (
+            item.state.is_symlink()
+            or (
+                item.state.exists()
+                and (not item.state.is_file() or not read(item.state).startswith(MARKER + "\n"))
+            )
+        ):
             raise InstructionError(f"拒绝覆盖已有记录文件: {item.state}")
         if item.text is None:
             item.path.unlink(missing_ok=True)
@@ -377,22 +491,38 @@ def warn_disabled_agents(context: MagpieContext) -> None:
         return
     disabled = [agent for agent in context.ids if agent not in enabled]
     if disabled:
-        typer.echo(f"提示: magpie 中以下 agent 未开启共享指令，不会写入: {', '.join(disabled)}", err=True)
+        typer.echo(
+            f"提示: magpie 中以下 agent 未开启共享指令，不会写入: {', '.join(disabled)}", err=True
+        )
 
 
 def run_magpie_sync(binary: Path) -> None:
     try:
         result = subprocess.run(
-            [str(binary), "library", "sync"], capture_output=True, text=True, timeout=MAGPIE_SYNC_TIMEOUT_SECONDS
+            [str(binary), "library", "sync"],
+            capture_output=True,
+            text=True,
+            timeout=MAGPIE_SYNC_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise InstructionError(f"magpie library sync 执行失败: {exc}") from exc
     if result.returncode != 0:
-        raise InstructionError(f"magpie library sync 失败（退出码 {result.returncode}）: {(result.stderr or result.stdout).strip()}")
+        raise InstructionError(
+            f"magpie library sync 失败（退出码 {result.returncode}）: {(result.stderr or result.stdout).strip()}"
+        )
     typer.echo("magpie: library sync 完成")
 
 
-def execute(targets: list[str], all_targets: bool, dry_run: bool, force: bool, checking: bool, root: Path, test: bool, magpie: bool) -> None:
+def execute(
+    targets: list[str],
+    all_targets: bool,
+    dry_run: bool,
+    force: bool,
+    checking: bool,
+    root: Path,
+    test: bool,
+    magpie: bool,
+) -> None:
     if all_targets and targets:
         raise typer.BadParameter("--all 不能与指定 target 一起使用")
     written = []
@@ -406,10 +536,21 @@ def execute(targets: list[str], all_targets: bool, dry_run: bool, force: bool, c
                 typer.echo(f"{item.name}: {item.path} {'不一致' if different else '一致'}")
                 mismatch |= different
             elif dry_run:
-                note = "（将替换软链接本身）" if item.symlink else "（将删除）" if item.text is None and item.previous is not None else ""
+                note = (
+                    "（将替换软链接本身）"
+                    if item.symlink
+                    else "（将删除）"
+                    if item.text is None and item.previous is not None
+                    else ""
+                )
                 typer.echo(f"{item.name}: {item.path}{note}")
                 if different:
-                    diff = difflib.unified_diff((item.previous or "").splitlines(keepends=True), (item.text or "").splitlines(keepends=True), fromfile="当前", tofile="生成")
+                    diff = difflib.unified_diff(
+                        (item.previous or "").splitlines(keepends=True),
+                        (item.text or "").splitlines(keepends=True),
+                        fromfile="当前",
+                        tofile="生成",
+                    )
                     sys.stdout.writelines(diff)
                 else:
                     typer.echo("无变化")
@@ -418,7 +559,9 @@ def execute(targets: list[str], all_targets: bool, dry_run: bool, force: bool, c
                     try:
                         item.path.parent.mkdir(parents=True, exist_ok=True)
                     except OSError as exc:
-                        raise InstructionError(f"创建目标目录失败 {item.path.parent}: {exc}") from exc
+                        raise InstructionError(
+                            f"创建目标目录失败 {item.path.parent}: {exc}"
+                        ) from exc
                 changed = write(item, force)
                 if changed:
                     written.append(item.name)
@@ -426,7 +569,9 @@ def execute(targets: list[str], all_targets: bool, dry_run: bool, force: bool, c
                 typer.echo(f"{item.name}: {item.path} {status}")
         if context and not context.test:
             warn_disabled_agents(context)
-        if binary is not None and any(plan_item.magpie and plan_item.name in written for plan_item in plans):
+        if binary is not None and any(
+            plan_item.magpie and plan_item.name in written for plan_item in plans
+        ):
             run_magpie_sync(binary)
         if mismatch:
             raise typer.Exit(1)
@@ -437,7 +582,13 @@ def execute(targets: list[str], all_targets: bool, dry_run: bool, force: bool, c
         raise typer.Exit(2) from exc
 
 
-MagpieOption = Annotated[bool, typer.Option("--magpie", help="写入 magpie Library（公共指令与各 agent 追加内容），由 magpie 写进各 agent。")]
+MagpieOption = Annotated[
+    bool,
+    typer.Option(
+        "--magpie",
+        help="写入 magpie Library（公共指令与各 agent 追加内容），由 magpie 写进各 agent。",
+    ),
+]
 TestOption = Annotated[bool, typer.Option("--test", help="使用各配置的测试路径。")]
 RootOption = Annotated[Path, typer.Option(help="项目根目录，默认为当前目录。")]
 

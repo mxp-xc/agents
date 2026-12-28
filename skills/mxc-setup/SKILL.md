@@ -16,10 +16,10 @@ disable-model-invocation: true
 
 按选定范围读取并执行对应模块文档：
 
-| 模块 | 用途 | 规范文档 |
-| --- | --- | --- |
-| `local-agents-rules` | 创建本机私有规则文件 `AGENTS.local.md` 并在 `AGENTS.md` 加入条件读取入口 | [references/local-agents-rules.md](references/local-agents-rules.md) |
-| `worktree-cli` | 提供带 `init` 子命令的本地开发 CLI，新建 worktree 时自动装好依赖并同步本地配置 | [references/worktree-cli.md](references/worktree-cli.md) |
+| 模块                 | 用途                                                                           | 规范文档                                                             |
+| -------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `local-agents-rules` | 创建本机私有规则文件 `AGENTS.local.md` 并在 `AGENTS.md` 加入条件读取入口       | [references/local-agents-rules.md](references/local-agents-rules.md) |
+| `worktree-cli`       | 提供带 `init` 子命令的本地开发 CLI，新建 worktree 时自动装好依赖并同步本地配置 | [references/worktree-cli.md](references/worktree-cli.md)             |
 
 ### 模块衔接
 

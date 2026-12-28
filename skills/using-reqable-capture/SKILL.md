@@ -30,24 +30,24 @@ disable-model-invocation: true
 
 ## Selector 阶梯
 
-| Selector | 例子 |
-| --- | --- |
-| Body text | 唯一 JSON key、prompt 片段、query 值、报错参数 |
-| URL or host | 精确 URL、API path、上游 host |
-| Method and status | `POST` + `400`，`GET` + `200` |
-| Time window | 动作开始和结束之间的 records |
-| Headers | content type、user agent、已有 request id |
-| Shape | body size、JSON 结构、streaming/non-streaming |
+| Selector          | 例子                                           |
+| ----------------- | ---------------------------------------------- |
+| Body text         | 唯一 JSON key、prompt 片段、query 值、报错参数 |
+| URL or host       | 精确 URL、API path、上游 host                  |
+| Method and status | `POST` + `400`，`GET` + `200`                  |
+| Time window       | 动作开始和结束之间的 records                   |
+| Headers           | content type、user agent、已有 request id      |
+| Shape             | body size、JSON 结构、streaming/non-streaming  |
 
 被动 selector 噪声太大时，用天然唯一输入再触发一次。只有被动缩小仍不够、且任务允许时，才添加临时 marker、header 或 trace id。
 
 ## 工具速查
 
-| 需求 | Tool |
-| --- | --- |
-| 启停抓包 | `capture_live_set_enabled` |
-| 查候选 records | `capture_live_filter` |
-| 读 request/response | `capture_live_get_by_id` |
+| 需求                | Tool                       |
+| ------------------- | -------------------------- |
+| 启停抓包            | `capture_live_set_enabled` |
+| 查候选 records      | `capture_live_filter`      |
+| 读 request/response | `capture_live_get_by_id`   |
 
 定位链路按顺序推进：启动 capture -> 触发请求 -> filter -> get_by_id。需要复现时再生成 cURL。
 

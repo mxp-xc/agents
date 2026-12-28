@@ -4,13 +4,13 @@
 
 ## 目录职责
 
-| 位置 | 职责（单一事实源） |
-| --- | --- |
-| [SKILL.md](../../skills/project-atlas/SKILL.md) | 触发配置、边界与安全护栏、阶段 0 盘点与授权、5 步执行流与降级 |
-| [references/evidence-sources.md](../../skills/project-atlas/references/evidence-sources.md) | 运行期证据来源、生产防全扫与脱敏规则、`evidence_sources` 字段定义 |
-| [references/perspectives.md](../../skills/project-atlas/references/perspectives.md) | 状态枚举、目录与 Frontmatter 规范、视角与落点映射、避坑门槛、跨项目裁剪 |
-| [references/presentation.md](../../skills/project-atlas/references/presentation.md) | HTML 分页规则、`presentation` 跨页契约、内联 SVG 与离线约束、结构校验与修复 |
-| [agents/openai.yaml](../../skills/project-atlas/agents/openai.yaml) | 英文 UI 文案与 `allow_implicit_invocation: false` |
+| 位置                                                                                        | 职责（单一事实源）                                                          |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [SKILL.md](../../skills/project-atlas/SKILL.md)                                             | 触发配置、边界与安全护栏、阶段 0 盘点与授权、5 步执行流与降级               |
+| [references/evidence-sources.md](../../skills/project-atlas/references/evidence-sources.md) | 运行期证据来源、生产防全扫与脱敏规则、`evidence_sources` 字段定义           |
+| [references/perspectives.md](../../skills/project-atlas/references/perspectives.md)         | 状态枚举、目录与 Frontmatter 规范、视角与落点映射、避坑门槛、跨项目裁剪     |
+| [references/presentation.md](../../skills/project-atlas/references/presentation.md)         | HTML 分页规则、`presentation` 跨页契约、内联 SVG 与离线约束、结构校验与修复 |
+| [agents/openai.yaml](../../skills/project-atlas/agents/openai.yaml)                         | 英文 UI 文案与 `allow_implicit_invocation: false`                           |
 
 ## 维护边界
 

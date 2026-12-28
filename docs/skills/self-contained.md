@@ -4,12 +4,12 @@
 
 ## 目录职责
 
-| 位置 | 职责（单一事实源） |
-| --- | --- |
-| [SKILL.md](../../skills/self-contained/SKILL.md) | 触发配置、交付边界、保护边界、4 步流程与分支路由指针 |
-| [references/prose.md](../../skills/self-contained/references/prose.md) | 文本与文档的悬空指代定义、处置规则与引用形式规范 |
+| 位置                                                                                       | 职责（单一事实源）                                         |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| [SKILL.md](../../skills/self-contained/SKILL.md)                                           | 触发配置、交付边界、保护边界、4 步流程与分支路由指针       |
+| [references/prose.md](../../skills/self-contained/references/prose.md)                     | 文本与文档的悬空指代定义、处置规则与引用形式规范           |
 | [references/code-and-config.md](../../skills/self-contained/references/code-and-config.md) | 允许依赖的已知约定、5 类宿主绑定排查改写规则与代码验证要求 |
-| [agents/openai.yaml](../../skills/self-contained/agents/openai.yaml) | 英文 UI 文案与 `allow_implicit_invocation: false` |
+| [agents/openai.yaml](../../skills/self-contained/agents/openai.yaml)                       | 英文 UI 文案与 `allow_implicit_invocation: false`          |
 
 ## 维护边界
 
